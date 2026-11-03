@@ -1,4 +1,9 @@
 import { evaluateAccess } from "@/domain/access";
+import {
+  isWorkerSignal,
+  SIGNAL_UNDO_WINDOW_SECONDS,
+  type JobEvent,
+} from "@/domain/activity";
 import { AccessDeniedError, AppError } from "@/domain/errors";
 import { type Job } from "@/domain/job";
 import { toPublicParticipant, type JobParticipant, type ParticipantRole } from "@/domain/participant";
@@ -7,6 +12,8 @@ import {
   appendInstruction,
   buildSharedView,
   recordEvent,
+  reviseInstruction,
+  settlePendingSignals,
   simulateNotifications,
   storeAttachment,
   syncExpiry,
@@ -29,8 +36,16 @@ export interface ExternalService {
   addComment(rawToken: string, body: string): Promise<void>;
   addAttachment(rawToken: string, file: File): Promise<void>;
   addInstruction(rawToken: string, input: InstructionInput): Promise<void>;
+  updateInstruction(rawToken: string, instructionId: string, input: InstructionInput): Promise<void>;
   sendWorkerSignal(rawToken: string, input: WorkerSignalInput): Promise<void>;
+  undoSignal(rawToken: string, eventId: string): Promise<void>;
+  /** A visszavonási idő kivárása nélkül azonnal rögzíti a jelzést. */
+  confirmSignal(rawToken: string, eventId: string): Promise<void>;
   getAttachmentFile(rawToken: string, attachmentId: string): Promise<FileDownload>;
+}
+
+function findPending(events: readonly JobEvent[], participantId: string): JobEvent | undefined {
+  return events.find((event) => event.pendingUntil !== null && event.participantId === participantId);
 }
 
 interface AccessContext {
@@ -52,6 +67,7 @@ export function createExternalService(deps: Dependencies): ExternalService {
     const participant = await deps.participants.getById(token.companyId, token.participantId);
     if (!storedJob || !participant) throw new AccessDeniedError("unavailable");
 
+    await settlePendingSignals(deps, storedJob);
     const job = await syncExpiry(deps, storedJob);
     const decision = evaluateAccess(token, job, deps.clock.now());
     if (!decision.allowed) throw new AccessDeniedError(decision.reason);
@@ -67,11 +83,40 @@ export function createExternalService(deps: Dependencies): ExternalService {
     };
   }
 
+  /** Csak a saját, még várakozó jelzés vonható vissza; a rögzült tény nem. */
+  async function requirePending(job: Job, participantId: string, eventId: string): Promise<JobEvent> {
+    const events = await deps.events.listByJob(job.companyId, job.id);
+    const event = findPending(events, participantId);
+    if (!event || event.id !== eventId) {
+      throw new AppError("conflict", "Ez a jelzés már rögzült, nem vonható vissza.");
+    }
+    return event;
+  }
+
   return {
     async openSheet(rawToken) {
       const { job, participant } = await authorize(rawToken);
-      const shared = await buildSharedView(deps, job);
-      return { ...shared, me: toPublicParticipant(participant) };
+      const me = toPublicParticipant(participant);
+      const [shared, events] = await Promise.all([
+        buildSharedView(deps, job),
+        deps.events.listByJob(job.companyId, job.id),
+      ]);
+      const pending = findPending(events, participant.id);
+      const [own] = workerProgress([me], events);
+
+      return {
+        ...shared,
+        me,
+        ownStage: own.stage,
+        pendingSignal:
+          pending?.pendingUntil && isWorkerSignal(pending.data)
+            ? {
+                eventId: pending.id,
+                data: pending.data,
+                undoUntil: pending.pendingUntil,
+              }
+            : null,
+      };
     },
 
     async addComment(rawToken, rawBody) {
@@ -97,12 +142,21 @@ export function createExternalService(deps: Dependencies): ExternalService {
     },
 
     async addInstruction(rawToken, rawInput) {
-      const { job, participant, actor } = await authorize(rawToken);
-      if (participant.role !== "customer") {
-        throw new AppError("forbidden", "Helyszíni tudnivalót az ügyfél vagy az adminisztrátor vehet fel.");
-      }
+      const { job, actor } = await authorize(rawToken);
       const input = parseOrThrow(instructionInputSchema, rawInput);
       await appendInstruction(deps, job, actor, input);
+    },
+
+    async updateInstruction(rawToken, instructionId, rawInput) {
+      const { job, participant, actor } = await authorize(rawToken);
+      const input = parseOrThrow(instructionInputSchema, rawInput);
+      const existing = await deps.instructions.listByJob(job.companyId, job.id);
+      const instruction = existing.find((item) => item.id === instructionId);
+      if (!instruction) throw new AppError("not_found", "A tudnivaló nem található.");
+      if (instruction.addedByParticipantId !== participant.id) {
+        throw new AppError("forbidden", "Csak a saját tudnivalódat szerkesztheted.");
+      }
+      await reviseInstruction(deps, job, actor, instructionId, input);
     },
 
     async sendWorkerSignal(rawToken, rawInput) {
@@ -113,24 +167,44 @@ export function createExternalService(deps: Dependencies): ExternalService {
       const input = parseOrThrow(workerSignalInputSchema, rawInput);
 
       const events = await deps.events.listByJob(job.companyId, job.id);
+      if (findPending(events, participant.id)) {
+        throw new AppError("conflict", "Előbb küldd el vagy vond vissza az előző jelzést.");
+      }
       const [own] = workerProgress([toPublicParticipant(participant)], events);
       if (!allowedSignals(own.stage).includes(input.signal)) {
         throw new AppError("conflict", "Ez a jelzés most nem küldhető.");
       }
 
       // A jelzés csak esemény: a munkalap státuszát és az eredeti időpontot nem írja át.
-      if (input.signal === "delayed") {
-        const delayMinutes = input.delayMinutes ?? 0;
-        await recordEvent(deps, job, actor, {
-          type: "delayed",
-          delayMinutes,
-          expectedArrivalAt: expectedArrivalAfterDelay(job, delayMinutes, deps.clock.now()),
-        });
-        await simulateNotifications(deps, job, "delay", actor);
-        return;
-      }
-      await recordEvent(deps, job, actor, { type: input.signal });
-      await simulateNotifications(deps, job, "progress", actor);
+      const now = deps.clock.now();
+      const pendingUntil = new Date(now.getTime() + SIGNAL_UNDO_WINDOW_SECONDS * 1000).toISOString();
+      const delayMinutes = input.delayMinutes ?? 0;
+      await recordEvent(
+        deps,
+        job,
+        actor,
+        input.signal === "delayed"
+          ? {
+              type: "delayed",
+              delayMinutes,
+              expectedArrivalAt: expectedArrivalAfterDelay(job, delayMinutes, now),
+            }
+          : { type: input.signal },
+        pendingUntil,
+      );
+    },
+
+    async undoSignal(rawToken, eventId) {
+      const { job, participant } = await authorize(rawToken);
+      const event = await requirePending(job, participant.id, eventId);
+      await deps.events.remove(job.companyId, event.id);
+    },
+
+    async confirmSignal(rawToken, eventId) {
+      const { job, participant } = await authorize(rawToken);
+      const event = await requirePending(job, participant.id, eventId);
+      await deps.events.update({ ...event, pendingUntil: deps.clock.now().toISOString() });
+      await settlePendingSignals(deps, job);
     },
 
     async getAttachmentFile(rawToken, attachmentId) {

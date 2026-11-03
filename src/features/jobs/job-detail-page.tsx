@@ -13,7 +13,8 @@ import { AttachmentList } from "@/features/job-sheet/attachments";
 import { CommentComposer } from "@/features/job-sheet/comment-composer";
 import { Feed } from "@/features/job-sheet/feed";
 import { InstructionComposer } from "@/features/job-sheet/instruction-composer";
-import { InstructionList, JobFacts, ProgressBanner, Section } from "@/features/job-sheet/job-sections";
+import { InstructionList } from "@/features/job-sheet/instruction-list";
+import { JobFacts, ProgressBanner, Section } from "@/features/job-sheet/job-sections";
 import { NotificationList } from "@/features/notifications/notification-list";
 import { errorMessage, runAction } from "@/features/shared/run-action";
 import { StatusBadge } from "@/features/shared/status-badge";
@@ -130,7 +131,12 @@ function JobDetail({ detail }: { detail: AdminJobDetail }) {
             </p>
           )}
           <Section title="Kiemelt helyszíni tudnivalók">
-            <InstructionList instructions={detail.instructions} />
+            <InstructionList
+              instructions={detail.instructions}
+              timeZone={timeZone}
+              canEdit={() => !detail.readOnly}
+              onUpdate={(id, input) => api.updateInstruction(job.id, id, input)}
+            />
             {!detail.readOnly && <InstructionComposer onAdd={(input) => api.addInstruction(job.id, input)} />}
           </Section>
           {job.description && (
@@ -176,7 +182,7 @@ function JobDetail({ detail }: { detail: AdminJobDetail }) {
 }
 
 export function JobDetailPage({ jobId }: { jobId: string }) {
-  const detail = useApiQuery(`job:${jobId}`, (api) => api.admin.getJob(jobId));
+  const detail = useApiQuery(`job:${jobId}`, (api) => api.admin.getJob(jobId), { refreshMs: 3_000 });
 
   if (detail.status === "loading") return <LoadingState rows={4} />;
   if (detail.status === "error") return <ErrorState message={errorMessage(detail.error)} />;

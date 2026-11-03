@@ -27,6 +27,7 @@ export async function recordEvent(
   job: Job,
   actor: Actor,
   data: JobEventData,
+  pendingUntil: string | null = null,
 ): Promise<void> {
   const event: JobEvent = {
     id: deps.ids.next(),
@@ -36,6 +37,7 @@ export async function recordEvent(
     actorRole: actor.role,
     actorName: actor.name,
     createdAt: deps.clock.now().toISOString(),
+    pendingUntil,
     data,
   };
   await deps.events.insert(event);
@@ -97,6 +99,22 @@ export async function syncExpiry(deps: Dependencies, job: Job): Promise<Job> {
   return expired;
 }
 
+/**
+ * A visszavonási idő után rögzül a jelzés, és ekkor megy ki az értesítés.
+ * Háttérfeladat nélkül, minden olvasásnál lefut, így akkor sem vész el, ha a
+ * szakember közben bezárta az oldalt.
+ */
+export async function settlePendingSignals(deps: Dependencies, job: Job): Promise<void> {
+  const settled = await deps.events.settleDue(job.companyId, job.id, deps.clock.now().toISOString());
+  for (const event of settled) {
+    await simulateNotifications(deps, job, event.data.type === "delayed" ? "delay" : "progress", {
+      role: event.actorRole,
+      name: event.actorName,
+      participantId: event.participantId,
+    });
+  }
+}
+
 export async function buildSharedView(deps: Dependencies, job: Job): Promise<SharedJobView> {
   const { companyId, id: jobId } = job;
   const [company, instructions, participants, attachments, comments, events] = await Promise.all([
@@ -148,11 +166,35 @@ export async function appendInstruction(
       text: input.text,
       addedByRole: actor.role,
       addedByName: actor.name,
+      addedByParticipantId: actor.participantId,
       createdAt: deps.clock.now().toISOString(),
+      updatedAt: null,
     },
   ]);
   await recordEvent(deps, job, actor, { type: "instruction_added", category: input.category });
   await simulateNotifications(deps, job, "instruction", actor);
+}
+
+/** Mindenki látja, hogy a tudnivaló változott, ezért értesítést is küld. */
+export async function reviseInstruction(
+  deps: Dependencies,
+  job: Job,
+  actor: Actor,
+  instructionId: string,
+  input: InstructionInput,
+): Promise<void> {
+  const existing = await deps.instructions.listByJob(job.companyId, job.id);
+  await deps.instructions.replaceForJob(
+    job.companyId,
+    job.id,
+    existing.map((item) =>
+      item.id === instructionId
+        ? { ...item, ...input, updatedAt: deps.clock.now().toISOString() }
+        : item,
+    ),
+  );
+  await recordEvent(deps, job, actor, { type: "instruction_updated", category: input.category });
+  await simulateNotifications(deps, job, "instruction_updated", actor);
 }
 
 export async function storeAttachment(

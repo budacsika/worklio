@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateAccess, type AccessToken } from "@/domain/access";
-import { type JobEvent, type WorkerSignalData } from "@/domain/activity";
+import { isSharedEvent, type JobEvent, type WorkerSignalData } from "@/domain/activity";
 import { canTransition, effectiveStatus, JOB_STATUSES, type Job } from "@/domain/job";
 import {
   allowedSignals,
@@ -119,6 +119,12 @@ describe("szakember-haladás", () => {
     expect(expectedArrivalAfterDelay(job, 20, now)).toBe("2026-11-10T13:20:00.000Z");
     const late = { plannedStart: "2026-11-10T09:00:00.000Z", arrivalWindowStart: null };
     expect(expectedArrivalAfterDelay(late, 20, now)).toBe("2026-11-10T12:20:00.000Z");
+  });
+
+  it("a várakozó jelzés nem része a közös tartalomnak", () => {
+    const event = { pendingUntil: "2026-11-10T12:00:10.000Z", data: { type: "arrived" } } as JobEvent;
+    expect(isSharedEvent(event)).toBe(false);
+    expect(isSharedEvent({ ...event, pendingUntil: null })).toBe(true);
   });
 
   it("akkor végzett mindenki, ha minden szakember befejezte", () => {

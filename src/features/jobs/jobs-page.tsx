@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ClipboardList, Plus, Search } from "lucide-react";
+import { addDays, format } from "date-fns";
+import { ClipboardList, Plus, Search, TriangleAlert } from "lucide-react";
 import { type JobListItem } from "@/application/views";
 import { EmptyState, ErrorState, LoadingState } from "@/components/feedback";
 import { Field } from "@/components/form-controls";
@@ -17,6 +18,35 @@ import { cn } from "@/lib/utils";
 import { JobRow } from "./job-row";
 
 const ACTIVE_STATUSES: JobStatus[] = ["draft", "scheduled", "in_progress", "completed", "cancelled"];
+
+/** A gyorsgombok: az alapérték a mától számított 30 nap, a munkák nagy része ide esik. */
+const PERIODS = [
+  { label: "Ma", days: 0 },
+  { label: "7 nap", days: 7 },
+  { label: "30 nap", days: 30 },
+] as const;
+
+const DEFAULT_PERIOD_DAYS = 30;
+
+function periodEnd(today: string, days: number): string {
+  return format(addDays(new Date(`${today}T12:00:00`), days), "yyyy-MM-dd");
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        active ? "bg-sidebar text-sidebar-foreground" : "bg-card ring-1 ring-foreground/8 hover:ring-foreground/30",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
   return (
@@ -49,10 +79,11 @@ export function JobsPage() {
   const { company } = useAdmin();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<JobStatus | "">("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-
   const timeZone = company.timezone;
+  const [today] = useState(() => toDayKey(new Date().toISOString(), timeZone));
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(() => periodEnd(today, DEFAULT_PERIOD_DAYS));
+
   const all = useApiQuery("jobs-all", (api) => api.admin.listJobs({ scope: "active" }));
   const jobs = useApiQuery(`jobs:${search}:${status}:${from}:${to}`, (api) =>
     api.admin.listJobs({
@@ -63,7 +94,17 @@ export function JobsPage() {
       to: to ? (fromLocalInput(`${to}T23:59`, timeZone) ?? undefined) : undefined,
     }),
   );
-  const filtered = search !== "" || status !== "" || from !== "" || to !== "";
+  // A korábbi, le nem zárt munkák az időszaktól függetlenül látszanak, hogy ne maradjanak el.
+  const attention = useApiQuery(`jobs-attention:${search}:${status}:${today}`, (api) =>
+    api.admin.listJobs({
+      scope: "active",
+      search,
+      status: status || undefined,
+      to: fromLocalInput(today, timeZone) ?? undefined,
+    }),
+  );
+  const showAttention = from !== "" && from >= today;
+  const attentionJobs = showAttention && attention.status === "ready" ? attention.data : [];
 
   return (
     <>
@@ -102,31 +143,66 @@ export function JobsPage() {
           </Field>
         </div>
 
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" role="group" aria-label="Időszak">
+          {PERIODS.map(({ label, days }) => {
+            const end = periodEnd(today, days);
+            return (
+              <Chip
+                key={label}
+                active={from === today && to === end}
+                onClick={() => {
+                  setFrom(today);
+                  setTo(end);
+                }}
+              >
+                {label}
+              </Chip>
+            );
+          })}
+          <Chip
+            active={from === "" && to === ""}
+            onClick={() => {
+              setFrom("");
+              setTo("");
+            }}
+          >
+            Teljes időszak
+          </Chip>
+        </div>
+
         <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" role="group" aria-label="Állapot szerinti szűrés">
           {(["", ...ACTIVE_STATUSES] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={status === value}
-              onClick={() => setStatus(value)}
-              className={cn(
-                "h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                status === value ? "bg-sidebar text-sidebar-foreground" : "bg-card ring-1 ring-foreground/8 hover:ring-foreground/30",
-              )}
-            >
+            <Chip key={value} active={status === value} onClick={() => setStatus(value)}>
               {value === "" ? "Mind" : JOB_STATUS_LABELS[value]}
-            </button>
+            </Chip>
           ))}
         </div>
       </div>
+
+      {attentionJobs.length > 0 && (
+        <section className="mb-5" data-testid="attention-jobs">
+          <h2 className="mb-2 flex items-center gap-2 font-display text-lg font-bold tracking-tight">
+            <TriangleAlert className="size-5" aria-hidden />
+            Figyelmet igényel ({attentionJobs.length})
+          </h2>
+          <p className="mb-2 text-sm text-muted-foreground">Korábbi munkák, amelyek még nincsenek lezárva.</p>
+          <ul className="space-y-2">
+            {attentionJobs.map((job) => (
+              <JobRow key={job.id} job={job} timeZone={timeZone} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {jobs.status === "loading" && <LoadingState />}
       {jobs.status === "error" && <ErrorState message={errorMessage(jobs.error)} />}
       {jobs.status === "ready" &&
         (jobs.data.length === 0 ? (
-          <EmptyState icon={ClipboardList} title={filtered ? "Nincs találat" : "Még nincs munkalap"}>
-            {filtered ? "Módosíts a szűrőkön." : "Hozd létre az első munkalapot."}
-          </EmptyState>
+          attentionJobs.length === 0 && (
+            <EmptyState icon={ClipboardList} title="Nincs találat">
+              Ebben az időszakban nincs ilyen munka. Módosíts a szűrőkön, vagy hozz létre új munkalapot.
+            </EmptyState>
+          )
         ) : (
           <ul className="space-y-2">
             {jobs.data.map((job) => (

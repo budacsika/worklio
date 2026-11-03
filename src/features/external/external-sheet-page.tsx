@@ -8,8 +8,10 @@ import { ACTOR_ROLE_LABELS } from "@/domain/participant";
 import { AttachmentList } from "@/features/job-sheet/attachments";
 import { CommentComposer } from "@/features/job-sheet/comment-composer";
 import { Feed } from "@/features/job-sheet/feed";
+import { eventText } from "@/features/job-sheet/event-text";
 import { InstructionComposer } from "@/features/job-sheet/instruction-composer";
-import { InstructionList, JobFacts, ParticipantChips, ProgressBanner, Section } from "@/features/job-sheet/job-sections";
+import { InstructionList } from "@/features/job-sheet/instruction-list";
+import { JobFacts, ParticipantChips, ProgressBanner, Section } from "@/features/job-sheet/job-sections";
 import { errorMessage } from "@/features/shared/run-action";
 import { StatusBadge } from "@/features/shared/status-badge";
 import { useApiQuery } from "@/features/shared/use-api-query";
@@ -18,13 +20,12 @@ import { AccessDeniedScreen } from "./access-denied-screen";
 import { QuickStatusBar } from "./quick-status-bar";
 import { TransparencyNotice } from "./transparency-notice";
 
-/** Nyitott oldalon is ilyen gyakran ellenőrzi újra a hozzáférést. */
-const ACCESS_RECHECK_MS = 10_000;
+/** Nyitott oldalon is ilyen gyakran ellenőrzi újra a hozzáférést és a rögzült jelzéseket. */
+const ACCESS_RECHECK_MS = 3_000;
 
 function Sheet({ token, view }: { token: string; view: ExternalSheetView }) {
   const { job, company, me } = view;
   const api = getApi().external;
-  const ownStage = view.progress.find((item) => item.participantId === me.id)?.stage ?? "idle";
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-background">
@@ -53,14 +54,30 @@ function Sheet({ token, view }: { token: string; view: ExternalSheetView }) {
         <TransparencyNotice participantId={me.id} />
         {me.role === "worker" && (
           <Section title="Gyors jelzés">
-            <QuickStatusBar stage={ownStage} onSend={(input) => api.sendWorkerSignal(token, input)} />
+            <QuickStatusBar
+              stage={view.ownStage}
+              pending={
+                view.pendingSignal && {
+                  eventId: view.pendingSignal.eventId,
+                  undoUntil: view.pendingSignal.undoUntil,
+                  text: eventText(view.pendingSignal.data, me.displayName, company.timezone),
+                }
+              }
+              onSend={(input) => api.sendWorkerSignal(token, input)}
+              onUndo={(eventId) => api.undoSignal(token, eventId)}
+              onConfirm={(eventId) => api.confirmSignal(token, eventId)}
+              onElapsed={() => api.openSheet(token)}
+            />
           </Section>
         )}
         <Section title="Kiemelt helyszíni tudnivalók">
-          <InstructionList instructions={view.instructions} />
-          {me.role === "customer" && (
-            <InstructionComposer onAdd={(input) => api.addInstruction(token, input)} />
-          )}
+          <InstructionList
+            instructions={view.instructions}
+            timeZone={company.timezone}
+            canEdit={(item) => item.addedByParticipantId === me.id}
+            onUpdate={(id, input) => api.updateInstruction(token, id, input)}
+          />
+          <InstructionComposer onAdd={(input) => api.addInstruction(token, input)} />
         </Section>
         {job.description && (
           <Section title="Leírás">

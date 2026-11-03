@@ -6,4 +6,6 @@ Dátum: 2026-11-04. Állapot: elfogadva.
 
 **Indok:** egy munkán több szakember dolgozhat, eltérő időben. Az eseménynapló később a teljesítés külön nyilvántartásának is alapja lehet.
 
-**Következmény:** a szolgáltatás elutasítja a folyamattal ellentétes jelzést, például a megérkezés utáni késést. Téves jelzés visszavonására még nincs külön művelet.
+**Visszavonás:** a jelzés 10 másodpercig visszavonható, addig csak a küldője látja, és értesítés sem megy. A rögzítés minden olvasásnál lefut, ezért akkor sem vész el a jelzés, ha a szakember bezárta az oldalt. A „Küldés most” azonnal rögzít. Élesben ezt ütemezett szerveroldali feladat egészíti ki, különben az értesítés a következő olvasásig várna.
+
+**Következmény:** a szolgáltatás elutasítja a folyamattal ellentétes jelzést, például a megérkezés utáni késést. Várakozó jelzés mellett nem küldhető új jelzés. A 10 másodperc után a jelzés már nem vonható vissza.

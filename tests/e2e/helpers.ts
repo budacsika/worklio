@@ -43,3 +43,9 @@ export async function issueLink(page: Page, name: string): Promise<string> {
   await expect(input).toBeHidden();
   return url;
 }
+
+/** A szakember jelzését a visszavonási idő kivárása nélkül rögzíti. */
+export async function confirmSignal(page: Page) {
+  await page.getByRole("button", { name: "Küldés most" }).click();
+  await expect(page.getByTestId("undo-bar")).toHaveCount(0);
+}

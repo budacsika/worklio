@@ -9,6 +9,7 @@ import {
   type NotificationRepository,
   type ParticipantRepository,
 } from "@/application/ports";
+import { type JobEvent } from "@/domain/activity";
 import { type MockDb, type MockTables } from "./mock-db";
 
 /** Az élő adatbázis-korlát megfelelője: a kapcsolt rekord cége egyezzen a munkalapéval. */
@@ -124,6 +125,37 @@ export function createMockRepositories(db: MockDb) {
         assertSameCompany(tables, event.companyId, event.jobId);
         tables.events.push(event);
       }),
+    update: async (event) =>
+      db.write((tables) => {
+        assertSameCompany(tables, event.companyId, event.jobId);
+        tables.events = tables.events.map((item) => (item.id === event.id ? event : item));
+      }),
+    remove: async (companyId, eventId) =>
+      db.write((tables) => {
+        tables.events = tables.events.filter(
+          (item) => !(item.id === eventId && item.companyId === companyId),
+        );
+      }),
+    settleDue: async (companyId, jobId, now) => {
+      const isDue = (item: JobEvent) =>
+        item.companyId === companyId &&
+        item.jobId === jobId &&
+        item.pendingUntil !== null &&
+        item.pendingUntil <= now;
+      // Csak akkor ír, ha van mit rögzíteni: az olvasások így nem indítanak újabb frissítést.
+      if (!db.read().events.some(isDue)) return [];
+
+      const settled: JobEvent[] = [];
+      db.write((tables) => {
+        tables.events = tables.events.map((item) => {
+          if (!isDue(item)) return item;
+          const next = { ...item, pendingUntil: null };
+          settled.push(next);
+          return next;
+        });
+      });
+      return settled;
+    },
   };
 
   const notifications: NotificationRepository = {

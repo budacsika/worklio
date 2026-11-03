@@ -60,10 +60,12 @@ export interface JobInstruction {
   text: string;
   addedByRole: ActorRole;
   addedByName: string;
+  /** Külső szerzőnél a tokenből azonosított résztvevő: csak ő szerkesztheti a saját tudnivalóját. */
+  addedByParticipantId: string | null;
   createdAt: string;
+  updatedAt: string | null;
 }
 
-/** Kik vehetnek fel tudnivalót a munkalap létrehozása után. */
 export const MAX_INSTRUCTIONS_PER_JOB = 20;
 
 /** Az admin által kézzel választható átmenetek. A `closed` külön művelet, az `expired` az időből adódik. */

@@ -57,6 +57,10 @@ export interface AttachmentRepository {
 export interface JobEventRepository {
   listByJob(companyId: string, jobId: string): Promise<JobEvent[]>;
   insert(event: JobEvent): Promise<void>;
+  update(event: JobEvent): Promise<void>;
+  remove(companyId: string, eventId: string): Promise<void>;
+  /** A lejárt visszavonási idejű jelzéseket egy lépésben rögzíti, és visszaadja őket. */
+  settleDue(companyId: string, jobId: string, now: string): Promise<JobEvent[]>;
 }
 
 export interface NotificationRepository {

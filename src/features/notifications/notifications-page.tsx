@@ -9,7 +9,7 @@ import { NotificationList } from "./notification-list";
 
 export function NotificationsPage() {
   const { company } = useAdmin();
-  const items = useApiQuery("notifications", (api) => api.admin.listNotifications());
+  const items = useApiQuery("notifications", (api) => api.admin.listNotifications(), { refreshMs: 3_000 });
 
   return (
     <>

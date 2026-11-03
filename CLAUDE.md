@@ -41,7 +41,7 @@ Saját cége munkáit kezeli: létrehozás, szerkesztés, ütemezés, résztvev�
 
 ### Külső résztvevők
 
-Az ügyfél (`customer`) és a munkát végző résztvevő (`worker`) kizárólag a hozzájuk rendelt munkához fér hozzá. Aktív hozzáféréssel megtekinthetik a munkalapot, kommentelhetnek és csatolhatnak. Az ügyfél kiemelt helyszíni tudnivalót vehet fel, mert a munkafelvevő ezeket nem mindig ismeri. A munkavégző saját előrehaladási jelzéseket küldhet. Nem módosíthatják a cég beállításait, az alapütemezést vagy mások jogosultságait, és nem zárhatják le a munkalapot.
+Az ügyfél (`customer`) és a munkát végző résztvevő (`worker`) kizárólag a hozzájuk rendelt munkához fér hozzá. Aktív hozzáféréssel megtekinthetik a munkalapot, kommentelhetnek és csatolhatnak. Az ügyfél és a munkavégző is felvehet kiemelt helyszíni tudnivalót, mert a munkafelvevő ezeket nem mindig ismeri, és a sajátját szerkesztheti is. A munkavégző saját előrehaladási jelzéseket küldhet. Nem módosíthatják a cég beállításait, az alapütemezést vagy mások jogosultságait, és nem zárhatják le a munkalapot.
 
 A megjelenített név lehet keresztnév vagy rövidített név, például `Attila` vagy `B. Attila`. Nem kell kötelezően teljes nevet vagy fiókot kérni. A link birtoklása hozzáférést jelent; a megadott név nem igazolt személyazonosság.
 
@@ -63,6 +63,7 @@ A megjelenített név lehet keresztnév vagy rövidített név, például `Attil
 - PDF- és fotócsatolás, megtekintés és jogosultság szerinti letöltés.
 - Gyorsgombok: „Úton vagyok”, „Megérkeztem”, „Késem”, „Elkészültem”. A gombok a szakember saját munkafolyamatát követik, a jelzések szakemberenként a munkalap tetején látszanak.
 - A jelzések események: nem változtatják a munkalap státuszát és az eredeti időpontot, és az „Elkészültem” nem zárja le a munkát. A késés mértéke előre megadott vagy egyedi érték.
+- A jelzés 10 másodpercig visszavonható. Addig csak a küldője látja, utána rögzül a tény, és csak ekkor megy az értesítés.
 - Egyértelmű visszajelzés mentéskor, hibánál, üres listánál, betöltéskor és érvénytelen hozzáférésnél.
 - Rövid figyelmeztetés a közös tartalom láthatóságáról. A kapukód és a kulcs helye is minden résztvevőnek látszik, ha felkerül a munkalapra.
 

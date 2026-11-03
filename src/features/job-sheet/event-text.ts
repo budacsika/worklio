@@ -25,6 +25,8 @@ export function eventText(data: JobEventData, actorName: string, timeZone: strin
       return `Csatolmány hozzáadva: ${data.fileName}`;
     case "instruction_added":
       return `${actorName} új tudnivalót adott hozzá (${INSTRUCTION_CATEGORY_LABELS[data.category]})`;
+    case "instruction_updated":
+      return `${actorName} módosított egy tudnivalót (${INSTRUCTION_CATEGORY_LABELS[data.category]})`;
     case "participant_added":
       return `${data.displayName} csatlakozott a munkalaphoz`;
     case "participant_removed":

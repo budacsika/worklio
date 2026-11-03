@@ -27,8 +27,8 @@ A belépőoldalon válassz egyet a két fiktív cég közül, jelszó nincs. A c
 4. Vegyél fel egy ügyfelet és két szakembert.
 5. A **Link létrehozása** gombbal adj ki linkeket, másold ki őket.
 6. A **Megnyitás mobilnézetben** gombbal nyisd meg az ügyfél nézetét, és írj kommentet. Az admin fülön azonnal megjelenik.
-7. Ügyfélként vegyél fel egy új helyszíni tudnivalót.
-8. Nyisd meg egy szakember linkjét, nyomd meg az **Úton vagyok** gombot, majd jelezz késést. A gombok és a munkalap tetején lévő sáv követik a folyamatot.
+7. Ügyfélként vegyél fel egy új helyszíni tudnivalót, majd szerkeszd a ceruza ikonnal.
+8. Nyisd meg egy szakember linkjét, nyomd meg az **Úton vagyok** gombot, majd jelezz késést. A jelzés 10 másodpercig visszavonható, utána látszik a többieknél, és akkor megy a szimulált értesítés.
 9. Az adminnál kattints a **Lezárás** gombra. A külső nézetek hibaoldalra váltanak, a munka az **Archívumba** kerül.
 
 További bemutatható funkciók: naptár, keresés és szűrés, linkvisszavonás, **Lejárat szimulálása**, szimulált **Értesítések**.

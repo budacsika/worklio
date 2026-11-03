@@ -1,11 +1,16 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
-import { Check, CheckCheck, Clock3, MapPinCheck, Navigation, type LucideIcon } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Check, CheckCheck, Clock3, MapPinCheck, Navigation, Send, Undo2, type LucideIcon } from "lucide-react";
 import { type WorkerSignalInput } from "@/application/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DELAY_OPTIONS_MINUTES, MAX_DELAY_MINUTES, type WorkerSignal } from "@/domain/activity";
+import {
+  DELAY_OPTIONS_MINUTES,
+  MAX_DELAY_MINUTES,
+  SIGNAL_UNDO_WINDOW_SECONDS,
+  type WorkerSignal,
+} from "@/domain/activity";
 import {
   allowedSignals,
   isSignalDone,
@@ -61,12 +66,95 @@ function Tile({
   );
 }
 
+interface PendingView {
+  eventId: string;
+  undoUntil: string;
+  text: string;
+}
+
+function remainingMs(undoUntil: string): number {
+  return Math.max(0, new Date(undoUntil).getTime() - Date.now());
+}
+
+/** A jelzés addig csak itt látszik, amíg a visszaszámlálás le nem jár. */
+function UndoBar({
+  pending,
+  onUndo,
+  onConfirm,
+  onElapsed,
+}: {
+  pending: PendingView;
+  onUndo: () => void;
+  onConfirm: () => void;
+  onElapsed: () => void;
+}) {
+  const [remaining, setRemaining] = useState(() => remainingMs(pending.undoUntil));
+  const elapsedRef = useRef(onElapsed);
+
+  useEffect(() => {
+    elapsedRef.current = onElapsed;
+  });
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = remainingMs(pending.undoUntil);
+      setRemaining(next);
+      if (next === 0) {
+        clearInterval(timer);
+        elapsedRef.current();
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [pending.undoUntil]);
+
+  const seconds = Math.ceil(remaining / 1000);
+  const share = Math.min(100, (remaining / (SIGNAL_UNDO_WINDOW_SECONDS * 1000)) * 100);
+
+  return (
+    <div
+      data-testid="undo-bar"
+      role="status"
+      className="relative overflow-hidden rounded-2xl bg-sidebar p-3.5 text-sidebar-foreground"
+    >
+      <p className="font-display text-base font-bold">{pending.text}</p>
+      <p className="mb-3 text-xs opacity-75">
+        {seconds > 0 ? `A többiek ${seconds} másodperc múlva kapják meg.` : "Rögzítés…"}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button className="h-11" onClick={onUndo}>
+          <Undo2 aria-hidden /> Visszavonás
+        </Button>
+        <Button
+          variant="ghost"
+          className="h-11 bg-sidebar-accent hover:bg-sidebar-border hover:text-sidebar-accent-foreground"
+          onClick={onConfirm}
+        >
+          <Send aria-hidden /> Küldés most
+        </Button>
+      </div>
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-1 origin-left bg-primary transition-[width] duration-200 ease-linear"
+        style={{ width: `${share}%` }}
+      />
+    </div>
+  );
+}
+
 export function QuickStatusBar({
   stage,
+  pending,
   onSend,
+  onUndo,
+  onConfirm,
+  onElapsed,
 }: {
   stage: WorkerStage;
+  pending: PendingView | null;
   onSend: (input: WorkerSignalInput) => Promise<void>;
+  onUndo: (eventId: string) => Promise<void>;
+  onConfirm: (eventId: string) => Promise<void>;
+  onElapsed: () => Promise<unknown>;
 }) {
   const [choosingDelay, setChoosingDelay] = useState(false);
   const [customMinutes, setCustomMinutes] = useState("");
@@ -74,7 +162,7 @@ export function QuickStatusBar({
   const next = nextSignal(stage);
 
   async function send(input: WorkerSignalInput) {
-    const result = await runAction(() => onSend(input), "Jelzés elküldve, a résztvevők értesültek.");
+    const result = await runAction(() => onSend(input));
     if (result.ok) {
       setChoosingDelay(false);
       setCustomMinutes("");
@@ -88,14 +176,23 @@ export function QuickStatusBar({
 
   return (
     <div className="space-y-2.5">
+      {pending && (
+        <UndoBar
+          key={pending.eventId}
+          pending={pending}
+          onUndo={() => void runAction(() => onUndo(pending.eventId), "Jelzés visszavonva.")}
+          onConfirm={() => void runAction(() => onConfirm(pending.eventId), "Jelzés elküldve.")}
+          onElapsed={() => void onElapsed().catch(() => undefined)}
+        />
+      )}
       <div className="grid grid-cols-2 gap-2.5">
         {TILES.map(({ signal, label, icon }) => (
           <Tile
             key={signal}
             label={label}
             icon={icon}
-            state={signal === next ? "next" : isSignalDone(signal, stage) ? "done" : "idle"}
-            disabled={!allowed.includes(signal)}
+            state={signal === next && !pending ? "next" : isSignalDone(signal, stage) ? "done" : "idle"}
+            disabled={pending !== null || !allowed.includes(signal)}
             expanded={signal === "delayed" ? choosingDelay : undefined}
             onClick={() =>
               signal === "delayed"
@@ -106,7 +203,7 @@ export function QuickStatusBar({
         ))}
       </div>
 
-      {choosingDelay && allowed.includes("delayed") && (
+      {choosingDelay && !pending && allowed.includes("delayed") && (
         <div className="space-y-2.5 rounded-2xl bg-muted p-3">
           <p className="text-sm font-semibold">Mennyit késel?</p>
           <div className="grid grid-cols-4 gap-2" role="group" aria-label="Késés mértéke">

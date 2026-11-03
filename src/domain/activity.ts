@@ -44,6 +44,9 @@ export const DELAY_OPTIONS_MINUTES = [10, 20, 30, 60] as const;
 
 export const MAX_DELAY_MINUTES = 600;
 
+/** Ennyi ideig vonható vissza a jelzés, addig csak a küldője látja. */
+export const SIGNAL_UNDO_WINDOW_SECONDS = 10;
+
 export type WorkerSignalData =
   | { type: "on_the_way" }
   | { type: "arrived" }
@@ -58,6 +61,7 @@ export type JobEventData =
   | { type: "attachment_added"; fileName: string }
   /** A tudnivaló szövege szándékosan nincs az eseményben, az csak a munkalapon látszik. */
   | { type: "instruction_added"; category: InstructionCategory }
+  | { type: "instruction_updated"; category: InstructionCategory }
   | { type: "participant_added"; displayName: string }
   | { type: "participant_removed"; displayName: string }
   | { type: "link_issued"; displayName: string }
@@ -72,6 +76,8 @@ export type JobEvent = {
   actorRole: ActorRole | "system";
   actorName: string;
   createdAt: string;
+  /** Eddig visszavonható a jelzés. `null`: az esemény rögzült tény. */
+  pendingUntil: string | null;
   data: JobEventData;
 };
 
@@ -83,7 +89,7 @@ export function isWorkerSignal(data: JobEventData): data is WorkerSignalData {
 const ADMIN_ONLY_EVENTS: ReadonlySet<JobEventData["type"]> = new Set(["link_issued", "link_revoked"]);
 
 export function isSharedEvent(event: JobEvent): boolean {
-  return !ADMIN_ONLY_EVENTS.has(event.data.type);
+  return event.pendingUntil === null && !ADMIN_ONLY_EVENTS.has(event.data.type);
 }
 
 export type FeedItem =

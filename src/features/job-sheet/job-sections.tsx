@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
-import { Clock3, KeyRound, MapPin, ParkingCircle, ShieldAlert, StickyNote, DoorOpen, Timer, Users } from "lucide-react";
+import { Clock3, MapPin, Timer, Users } from "lucide-react";
 import { type SharedJobView } from "@/application/views";
-import { INSTRUCTION_CATEGORY_LABELS, type InstructionCategory, type JobInstruction } from "@/domain/job";
 import { ACTOR_ROLE_LABELS, type PublicParticipant } from "@/domain/participant";
 import { type WorkerStage } from "@/domain/worker-progress";
 import { progressText } from "./event-text";
@@ -94,53 +93,6 @@ export function ProgressBanner({ view }: { view: SharedJobView }) {
           )}
         </li>
       ))}
-    </ul>
-  );
-}
-
-const CATEGORY_ICONS: Record<InstructionCategory, typeof KeyRound> = {
-  access: DoorOpen,
-  keys: KeyRound,
-  safety: ShieldAlert,
-  parking: ParkingCircle,
-  other: StickyNote,
-};
-
-export function InstructionList({ instructions }: { instructions: JobInstruction[] }) {
-  if (instructions.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nincs kiemelt tudnivaló.</p>;
-  }
-  const ordered = [...instructions].sort(
-    (a, b) => Number(b.category === "safety") - Number(a.category === "safety"),
-  );
-  return (
-    <ul className="space-y-2">
-      {ordered.map((item) => {
-        const Icon = CATEGORY_ICONS[item.category];
-        const safety = item.category === "safety";
-        return (
-          <li
-            key={item.id}
-            className={cn(
-              "flex gap-3 rounded-xl p-3 text-sm",
-              safety ? "bg-rose-600 text-white" : "bg-muted",
-            )}
-          >
-            <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
-            <div className="min-w-0">
-              <p className="text-xs font-bold tracking-wide uppercase opacity-80">
-                {INSTRUCTION_CATEGORY_LABELS[item.category]}
-              </p>
-              <p className="font-medium wrap-anywhere whitespace-pre-wrap">{item.text}</p>
-              {item.addedByRole !== "admin" && (
-                <p className="mt-0.5 text-xs opacity-75">
-                  {item.addedByName} ({ACTOR_ROLE_LABELS[item.addedByRole]}) adta hozzá
-                </p>
-              )}
-            </div>
-          </li>
-        );
-      })}
     </ul>
   );
 }

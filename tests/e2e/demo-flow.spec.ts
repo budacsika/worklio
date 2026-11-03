@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addParticipant, COMPANY_B, createJob, issueLink, signIn } from "./helpers";
+import { addParticipant, COMPANY_B, confirmSignal, createJob, issueLink, signIn } from "./helpers";
 
 const PDF = {
   name: "ajanlat.pdf",
@@ -46,6 +46,7 @@ test("a teljes demófolyamat végigvihető", async ({ page, context }) => {
   await worker.getByRole("button", { name: "Értem" }).click();
   await worker.getByRole("button", { name: "Késem" }).click();
   await worker.getByRole("button", { name: "20 perc" }).click();
+  await confirmSignal(worker);
   await expect(worker.getByTestId("progress-banner")).toContainText("Szakember Ádám 20 percet késik");
   await expect(customer.getByTestId("progress-banner")).toContainText("Várható érkezés");
   await expect(page.getByTestId("progress-banner")).toContainText("20 percet késik");
@@ -180,6 +181,7 @@ test("a szakember gombjai a munkafolyamatot követik, a munkát az admin zárja"
   await expect(tile("Elkészültem")).toBeDisabled();
 
   await tile("Úton vagyok").click();
+  await confirmSignal(first);
   await expect(first.getByTestId("progress-banner")).toContainText("Első úton van");
   await expect(tile("Megérkeztem")).toHaveAttribute("data-state", "next");
 
@@ -191,12 +193,15 @@ test("a szakember gombjai a munkafolyamatot követik, a munkát az admin zárja"
   await expect(first.getByText("Legfeljebb 600 perc lehet.")).toBeVisible();
   await first.getByLabel("Egyedi késés percben").fill("45");
   await first.getByRole("button", { name: "Jelzem" }).click();
+  await confirmSignal(first);
   await expect(first.getByTestId("progress-banner")).toContainText("Első 45 percet késik");
 
   await tile("Megérkeztem").click();
+  await confirmSignal(first);
   await expect(first.getByTestId("progress-banner")).toContainText("Első megérkezett");
   await expect(tile("Késem")).toBeDisabled();
   await tile("Elkészültem").click();
+  await confirmSignal(first);
   await expect(first.getByTestId("progress-banner")).toContainText("Első befejezte a munkáját");
 
   // A másik szakember állapota független, a munkalap státusza nem változik
@@ -204,22 +209,25 @@ test("a szakember gombjai a munkafolyamatot követik, a munkát az admin zárja"
   await second.goto(secondUrl);
   await second.getByRole("button", { name: "Értem" }).click();
   await second.getByRole("button", { name: "Úton vagyok", exact: true }).click();
+  await confirmSignal(second);
   await expect(page.getByTestId("progress-banner")).toContainText("Első befejezte a munkáját");
   await expect(page.getByTestId("progress-banner")).toContainText("Második úton van");
   await expect(page.getByTestId("job-status")).toHaveText("Ütemezett");
   await expect(page.getByTestId("all-finished")).toHaveCount(0);
 
   await second.getByRole("button", { name: "Megérkeztem", exact: true }).click();
+  await confirmSignal(second);
   await second.getByRole("button", { name: "Elkészültem", exact: true }).click();
+  await confirmSignal(second);
   await expect(page.getByTestId("all-finished")).toBeVisible();
   await expect(page.getByTestId("job-status")).toHaveText("Ütemezett");
   await first.reload();
   await expect(first.getByTestId("viewer")).toBeVisible();
 });
 
-test("az ügyfél a linkjén helyszíni tudnivalót adhat hozzá", async ({ page, context }) => {
+test("az ügyfél és a szakember tudnivalót ad hozzá, a sajátját szerkesztheti", async ({ page, context }) => {
   await signIn(page);
-  await createJob(page, "E2E ügyfél tudnivaló");
+  await createJob(page, "E2E tudnivalók");
   await addParticipant(page, "Kata", "Ügyfél");
   await addParticipant(page, "Ferenc", "Szakember");
   const customerUrl = await issueLink(page, "Kata");
@@ -230,7 +238,7 @@ test("az ügyfél a linkjén helyszíni tudnivalót adhat hozzá", async ({ page
   await customer.getByRole("button", { name: "Értem" }).click();
   await customer.getByRole("button", { name: "Tudnivaló hozzáadása" }).click();
   await customer.getByRole("button", { name: "Hozzáadás" }).click();
-  await expect(customer.getByText("Írd be a tudnivalót, vagy töröld a sort.").first()).toBeVisible();
+  await expect(customer.locator("#instruction-text-error")).toBeVisible();
   await customer.getByLabel("Kategória").selectOption({ label: "Kulcs" });
   await customer.getByLabel("Tudnivaló", { exact: true }).fill("A kulcs a postaládában lesz.");
   await customer.getByRole("button", { name: "Hozzáadás" }).click();
@@ -240,10 +248,108 @@ test("az ügyfél a linkjén helyszíni tudnivalót adhat hozzá", async ({ page
   await expect(page.getByTestId("notifications")).toContainText("Új helyszíni tudnivaló");
   await expect(page.getByTestId("notifications")).not.toContainText("postaládában");
 
+  // Csak a saját tudnivaló szerkeszthető
+  await expect(customer.getByRole("button", { name: "Tudnivaló szerkesztése" })).toHaveCount(1);
+  await customer.getByRole("button", { name: "Tudnivaló szerkesztése" }).click();
+  await customer.getByLabel("Tudnivaló", { exact: true }).fill("Mégsem leszek otthon, csengess a 8-ason.");
+  await customer.getByRole("button", { name: "Mentés" }).click();
+  await expect(customer.getByText("Mégsem leszek otthon, csengess a 8-ason.")).toBeVisible();
+  await expect(customer.getByTestId("instructions")).toContainText("Módosítva:");
+  await expect(page.getByText("Mégsem leszek otthon, csengess a 8-ason.")).toBeVisible();
+
   const worker = await context.newPage();
   await worker.goto(workerUrl);
-  await expect(worker.getByText("A kulcs a postaládában lesz.")).toBeVisible();
-  await expect(worker.getByRole("button", { name: "Tudnivaló hozzáadása" })).toHaveCount(0);
+  await worker.getByRole("button", { name: "Értem" }).click();
+  await expect(worker.getByText("Mégsem leszek otthon, csengess a 8-ason.")).toBeVisible();
+  await expect(worker.getByRole("button", { name: "Tudnivaló szerkesztése" })).toHaveCount(0);
+  await worker.getByRole("button", { name: "Tudnivaló hozzáadása" }).click();
+  await worker.getByLabel("Kategória").selectOption({ label: "Biztonság" });
+  await worker.getByLabel("Tudnivaló", { exact: true }).fill("A főelzáró a pincében van.");
+  await worker.getByRole("button", { name: "Hozzáadás" }).click();
+  await expect(customer.getByText("Ferenc (Szakember) adta hozzá")).toBeVisible();
+});
+
+test("a szakember fotót küld, amit az ügyfél megnyithat", async ({ page, context }) => {
+  await signIn(page);
+  await createJob(page, "E2E fotó");
+  await addParticipant(page, "Lili", "Ügyfél");
+  await addParticipant(page, "Máté", "Szakember");
+  const customerUrl = await issueLink(page, "Lili");
+  const workerUrl = await issueLink(page, "Máté");
+
+  const worker = await context.newPage();
+  await worker.goto(workerUrl);
+  await worker.getByLabel("Fájl csatolása").setInputFiles({
+    name: "helyszin.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(worker.getByTestId("attachments").getByText("helyszin.png")).toBeVisible();
+
+  const customer = await context.newPage();
+  await customer.goto(customerUrl);
+  await customer.getByTestId("attachments").getByText("helyszin.png").click();
+  const image = customer.getByRole("img", { name: "helyszin.png" });
+  await expect(image).toBeVisible();
+  expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1);
+});
+
+test("a jelzés 10 másodpercig visszavonható, utána rögzül", async ({ page, context }) => {
+  test.setTimeout(45_000);
+  await signIn(page);
+  await createJob(page, "E2E visszavonás");
+  await addParticipant(page, "Vince", "Szakember");
+  const url = await issueLink(page, "Vince");
+
+  const worker = await context.newPage();
+  await worker.goto(url);
+  const onTheWay = worker.getByRole("button", { name: "Úton vagyok", exact: true });
+
+  // Visszavonás: nincs nyoma a többieknél
+  await onTheWay.click();
+  await expect(worker.getByTestId("undo-bar")).toContainText("Vince úton van");
+  await expect(worker.getByRole("button", { name: "Megérkeztem", exact: true })).toBeDisabled();
+  await expect(page.getByTestId("progress-banner")).toHaveCount(0);
+  await worker.getByRole("button", { name: "Visszavonás" }).click();
+  await expect(worker.getByTestId("undo-bar")).toHaveCount(0);
+  await expect(onTheWay).toHaveAttribute("data-state", "next");
+
+  // Lejárat: a tény rögzül, és megy az értesítés
+  await onTheWay.click();
+  await expect(worker.getByTestId("undo-bar")).toBeVisible();
+  await expect(page.getByTestId("notifications")).not.toContainText("Új jelzés");
+  await expect(worker.getByTestId("undo-bar")).toHaveCount(0, { timeout: 14_000 });
+  await expect(worker.getByTestId("progress-banner")).toContainText("Vince úton van");
+  await expect(page.getByTestId("progress-banner")).toContainText("Vince úton van", { timeout: 6_000 });
+  await expect(page.getByTestId("notifications")).toContainText("Új jelzés");
+});
+
+test("a lista alapból a következő 30 napot mutatja, a lemaradt munkákat külön", async ({ page }) => {
+  await signIn(page);
+
+  const from = await page.getByLabel("Ettől").inputValue();
+  const to = await page.getByLabel("Eddig").inputValue();
+  expect(from).not.toBe("");
+  const days = (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000;
+  expect(Math.round(days)).toBe(30);
+  await expect(page.getByRole("button", { name: "30 nap" })).toHaveAttribute("aria-pressed", "true");
+
+  await expect(page.getByTestId("attention-jobs")).toContainText("Szúnyogháló felszerelése");
+
+  await page.getByRole("button", { name: "Ma", exact: true }).click();
+  await expect(page.getByLabel("Eddig")).toHaveValue(from);
+  await expect(page.getByTestId("job-row").filter({ hasText: "Redőny javítása" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "7 nap" }).click();
+  await expect(page.getByTestId("job-row").filter({ hasText: "Redőny javítása" })).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Teljes időszak" }).click();
+  await expect(page.getByLabel("Ettől")).toHaveValue("");
+  await expect(page.getByTestId("attention-jobs")).toHaveCount(0);
+  await expect(page.getByTestId("job-row").filter({ hasText: "Szúnyogháló felszerelése" })).toHaveCount(1);
 });
 
 test("egyik oldal sem lóg ki vízszintesen", async ({ page, context }) => {

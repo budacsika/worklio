@@ -234,13 +234,18 @@ export function createSeedTables(now: Date): MockTables {
     const adminName = seed.companyId === COMPANY_A ? "Demó Admin" : "Minta Admin";
 
     seed.instructions?.forEach(({ addedBy, ...item }, index) => {
+      const author = tables.participants.find(
+        (candidate) => candidate.jobId === seed.id && candidate.displayName === addedBy,
+      );
       tables.instructions.push({
         ...base,
         ...item,
         id: `${seed.id}-instruction-${index}`,
-        addedByRole: addedBy ? "customer" : "admin",
-        addedByName: addedBy ?? adminName,
+        addedByRole: author?.role ?? "admin",
+        addedByName: author?.displayName ?? adminName,
+        addedByParticipantId: author?.id ?? null,
         createdAt,
+        updatedAt: null,
       });
     });
 
@@ -283,6 +288,7 @@ export function createSeedTables(now: Date): MockTables {
       actorRole: "admin",
       actorName: adminName,
       createdAt,
+      pendingUntil: null,
       data: { type: "job_created" },
     };
     tables.events.push(created);
@@ -298,6 +304,7 @@ export function createSeedTables(now: Date): MockTables {
         actorRole: "worker",
         actorName: signal.worker,
         createdAt: new Date(now.getTime() - signal.hoursAgo * 3_600_000).toISOString(),
+        pendingUntil: null,
         data: signal.data,
       });
     });

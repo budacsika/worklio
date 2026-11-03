@@ -16,6 +16,8 @@ import {
   appendInstruction,
   buildSharedView,
   recordEvent,
+  reviseInstruction,
+  settlePendingSignals,
   simulateNotifications,
   storeAttachment,
   syncExpiry,
@@ -54,6 +56,7 @@ export interface AdminService {
   revokeLink(participantId: string): Promise<void>;
   addComment(jobId: string, body: string): Promise<void>;
   addInstruction(jobId: string, input: InstructionInput): Promise<void>;
+  updateInstruction(jobId: string, instructionId: string, input: InstructionInput): Promise<void>;
   addAttachment(jobId: string, file: File): Promise<void>;
   getAttachmentFile(attachmentId: string): Promise<FileDownload>;
   listNotifications(): Promise<Notification[]>;
@@ -79,6 +82,7 @@ export function createAdminService(deps: Dependencies): AdminService {
   async function requireJob(session: AdminSession, jobId: string): Promise<Job> {
     const job = await deps.jobs.getById(session.companyId, jobId);
     if (!job) throw new AppError("not_found", "A munkalap nem található.");
+    await settlePendingSignals(deps, job);
     return syncExpiry(deps, job);
   }
 
@@ -111,7 +115,15 @@ export function createAdminService(deps: Dependencies): AdminService {
     const existing = await deps.instructions.listByJob(job.companyId, job.id);
     const items: JobInstruction[] = input.instructions.map((item) => {
       const previous = existing.find((candidate) => candidate.id === item.id);
-      if (previous) return { ...previous, category: item.category, text: item.text };
+      if (previous) {
+        const changed = previous.category !== item.category || previous.text !== item.text;
+        return {
+          ...previous,
+          category: item.category,
+          text: item.text,
+          updatedAt: changed ? deps.clock.now().toISOString() : previous.updatedAt,
+        };
+      }
       return {
         id: deps.ids.next(),
         companyId: job.companyId,
@@ -120,7 +132,9 @@ export function createAdminService(deps: Dependencies): AdminService {
         text: item.text,
         addedByRole: "admin",
         addedByName: session.userName,
+        addedByParticipantId: null,
         createdAt: deps.clock.now().toISOString(),
+        updatedAt: null,
       };
     });
     await deps.instructions.replaceForJob(job.companyId, job.id, items);
@@ -142,6 +156,7 @@ export function createAdminService(deps: Dependencies): AdminService {
     async listJobs(filter) {
       const session = requireSession();
       const stored = await deps.jobs.listByCompany(session.companyId);
+      await Promise.all(stored.map((job) => settlePendingSignals(deps, job)));
       const jobs = await Promise.all(stored.map((job) => syncExpiry(deps, job)));
       const now = deps.clock.now();
       const search = filter.search?.trim().toLocaleLowerCase("hu");
@@ -186,7 +201,7 @@ export function createAdminService(deps: Dependencies): AdminService {
           linkState: linkStateOf(tokens.filter((token) => token.participantId === participant.id)),
         })),
         notifications: notifications.filter((item) => item.jobId === job.id),
-        adminEvents: events,
+        adminEvents: events.filter((event) => event.pendingUntil === null),
         readOnly: isTerminal(job.status),
       };
     },
@@ -361,6 +376,17 @@ export function createAdminService(deps: Dependencies): AdminService {
       await appendInstruction(deps, job, actorOf(session), input);
     },
 
+    async updateInstruction(jobId, instructionId, rawInput) {
+      const session = requireSession();
+      const job = await requireWritableJob(session, jobId);
+      const input = parseOrThrow(instructionInputSchema, rawInput);
+      const existing = await deps.instructions.listByJob(job.companyId, job.id);
+      if (!existing.some((item) => item.id === instructionId)) {
+        throw new AppError("not_found", "A tudnivaló nem található.");
+      }
+      await reviseInstruction(deps, job, actorOf(session), instructionId, input);
+    },
+
     async addAttachment(jobId, file) {
       const session = requireSession();
       const job = await requireWritableJob(session, jobId);
@@ -378,6 +404,8 @@ export function createAdminService(deps: Dependencies): AdminService {
 
     async listNotifications() {
       const session = requireSession();
+      const jobs = await deps.jobs.listByCompany(session.companyId);
+      await Promise.all(jobs.map((job) => settlePendingSignals(deps, job)));
       const items = await deps.notifications.listByCompany(session.companyId);
       return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
