@@ -49,12 +49,12 @@ function CalendarJob({ job, timeZone, detailed }: { job: JobListItem; timeZone: 
       href={`/admin/munkak/${job.id}`}
       title={job.title}
       className={cn(
-        "block rounded-md px-1.5 py-1 text-xs ring-1 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "block overflow-hidden rounded-md px-1.5 py-1 text-xs ring-1 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring",
         STATUS_STYLES[job.status],
       )}
     >
-      <span className="font-medium">{formatTime(job.plannedStart, timeZone)}</span>{" "}
-      <span className={detailed ? "" : "truncate"}>{job.title}</span>
+      <span className="block font-medium">{formatTime(job.plannedStart, timeZone)}</span>
+      <span className={detailed ? "block wrap-anywhere" : "block truncate"}>{job.title}</span>
       {detailed && <span className="mt-0.5 block opacity-80">{job.address}</span>}
     </Link>
   );
@@ -115,7 +115,7 @@ export function CalendarPage() {
         <Button variant="outline" size="icon" className="size-10 md:size-8" aria-label="Következő" onClick={() => move(1)}>
           <ChevronRight aria-hidden />
         </Button>
-        <h2 className="ml-2 font-medium capitalize" data-testid="calendar-title" aria-live="polite">
+        <h2 className="ml-2 font-medium" data-testid="calendar-title" aria-live="polite">
           {titleFor(cursor, view)}
         </h2>
       </div>
@@ -132,7 +132,7 @@ export function CalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-px grid grid-cols-7 gap-px">
+            <div className="mt-px grid grid-cols-[repeat(7,minmax(0,1fr))] gap-px">
               {days.map((day) => {
                 const key = format(day, "yyyy-MM-dd");
                 const dayJobs = byDay.get(key) ?? [];
@@ -142,7 +142,7 @@ export function CalendarPage() {
                 return (
                   <div
                     key={key}
-                    className={cn("space-y-1 bg-card p-1.5", view === "week" ? "min-h-72" : "min-h-28", outside && "bg-muted/60")}
+                    className={cn("min-w-0 space-y-1 bg-card p-1.5", view === "week" ? "min-h-72" : "min-h-28", outside && "bg-muted/60")}
                   >
                     <div
                       className={cn(

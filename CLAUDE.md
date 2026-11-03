@@ -73,8 +73,10 @@ Tervezett események: meghívás, új komment, csatolmány, késés és fontos �
 
 ## 5. Munkalap-életciklus
 
-Kiinduló állapotok: `scheduled`, `in_progress`, `completed`, `closed`, `expired`.
+Állapotok: `draft`, `scheduled`, `in_progress`, `completed`, `cancelled`, `closed`, `expired`. A szabályozott átmenetek a `src/domain/job.ts` fájlban vannak.
 
+- `draft`: vázlat; a külső link még nem nyitja meg.
+- `cancelled`: a munka elmarad; a linkek élnek, így az ügyfél látja a lemondást, amíg az admin le nem zárja.
 - `completed`: a munka elvégzett; ez önmagában még nem szünteti meg a hozzáférést.
 - `closed`: az admin lezárta; minden külső hozzáférés és írás tiltott.
 - `expired`: a beállított `expires_at` időpont eltelt; a hatás azonos a lezáráséval.
@@ -102,28 +104,32 @@ Minden látható elsődleges gomb működjön; ami későbbi funkció, legyen eg
 
 A mock adattár maradjon meg oldalfrissítéskor, ha ez a meglévő alapba egyszerűen illeszthető. Kis demóadatokhoz használható `localStorage`; fájlokhoz szükség esetén IndexedDB. Dokumentáld, hogy a helyi adatok nem szinkronizálódnak más böngészőkkel vagy eszközökkel. A demólinket ugyanabban a böngészőben mutasd be, amíg nincs közös háttértár.
 
-Elfogadás: a teljes folyamat végigkattintható asztali és mobilnézetben, a cégek adatai külön maradnak, a lezárt/lejárt/visszavont munkalap külső nézetből nem érhető el, és a projekt meglévő ellenőrzései teljesülnek. A demó ezt alkalmazásszinten szemlélteti; éles biztonságot az M2 ad.
+Elfogadás: a teljes folyamat végigkattintható asztali és mobilnézetben, a cégek adatai külön maradnak, a lezárt/lejárt/visszavont munkalap külső nézetből nem érhető el, és a projekt meglévő ellenőrzései teljesülnek. A demó ezt alkalmazásszinten szemlélteti; éles biztonságot az M2–M3 ad.
 
-### M2 – Supabase és éles hozzáférési modell
+### M2–M3 – Supabase és éles hozzáférési modell
 
-Supabase Postgres, Auth és privát Storage EU régióban; verziózott migrációk, cégenkénti RLS, valódi adminbelépés, szerveroldali résztvevő-hozzáférés, fájljogosultságok és értesítési háttérfolyamatok. A mock helyére új adattár-implementáció kerüljön, ne a felület teljes átírása.
+M2: Supabase Postgres, Auth EU régióban, verziózott migrációk, cégenkénti RLS, valódi adminbelépés. M3: szerveroldali résztvevő-hozzáférés, privát Storage és fájljogosultságok. A mock helyére új adattár-implementáció kerüljön, ne a felület teljes átírása.
 
 Elfogadás: igazolt cégek közötti izoláció, tiltott közvetlen adatelérés, lejárati és visszavonási tesztek, lezárás utáni fájlhozzáférés tiltása, helyreállítható adatkezelés és ellenőrzött éles konfiguráció.
 
-### M3 – terepi használat és termékesítés
+### M4–M7 – terepi használat és termékesítés
 
-PWA telepíthetőség és frissítéskezelés, web push, megbízható e-mail-küldés, később SMS, cégarculat és előfizetési működés. Digitális aláírás és formális teljesítésigazolás későbbi bővítés; ne lassítsák az M1-et.
+M4: megbízható e-mail-küldés, web push, később SMS. M5: PWA telepíthetőség és frissítéskezelés, automatizált tesztek, biztonsági ellenőrzés. M6: első céges pilot. M7: digitális aláírás, fotós teljesítésigazolás, cégarculat és előfizetési működés. Ezek ne lassítsák az M1-et.
+
+A mérföldkövek számozása a `docs/product-spec.md` M0–M7 felosztását követi.
 
 ## 7. Architektúra
 
-A meglévő projekthez igazított szerkezetet használj. Az alábbi réteghatárok kötelezőek, a konkrét könyvtárnevek példák:
+Technológia: Next.js App Router, TypeScript strict, Tailwind CSS, shadcn/ui, Zod, Vitest, React Testing Library, Playwright, npm. A döntések indoklása a `docs/decisions/` mappában van, fontos architekturális döntést dokumentálás nélkül ne változtass meg.
+
+Az alábbi réteghatárok kötelezőek:
 
 ```text
 src/
   domain/          # Típusok, állapotok és tiszta üzleti szabályok
   application/     # Esetek: létrehozás, komment, lezárás, hozzáférés
-  data/
-    contracts/    # Adattár-interfészek
+                   # ports.ts: adattár-szerződések, api.ts: a felület egyetlen belépési pontja
+  infrastructure/
     mock/         # Fiktív adatok és helyi adattár
     supabase/     # Későbbi éles adapter
   features/       # Funkciókhoz tartozó nézetek és felületi vezérlés
@@ -141,7 +147,7 @@ src/
 
 ## 8. Kiinduló adatmodell
 
-Az alábbi modell tervezési alap, nem kész migráció. A konkrét sémát a meglévő kód és a megvalósított esetek alapján finomítsd.
+Az alábbi modell tervezési alap, nem kész migráció. Az M1-ben megvalósított, ezt pontosító modell a `docs/data-model.md` fájlban van; eltérés esetén az az irányadó.
 
 | Entitás | Feladat és fontos mezők |
 | --- | --- |
@@ -162,7 +168,7 @@ Minden munkához kötődő rekord cége egyezzen a munkalap cégével. Ezt adatb
 ## 9. Egyedi linkek és éles biztonság
 
 - A résztvevői link hozzáférési jogosultságot hordozó titok, nem pusztán munkalap-azonosító és nem Supabase Auth bejelentkezési link.
-- Résztvevőnként külön, kriptográfiailag biztonságos, legalább 128 bit entrópiájú véletlen token készüljön. A szerveren csak a token lenyomata tárolható.
+- Résztvevőnként külön, kriptográfiailag biztonságos, 256 bit entrópiájú véletlen token készüljön. A szerveren csak a token lenyomata tárolható.
 - A nyers token csak kiadáskor vagy cserénél álljon rendelkezésre; ha elveszik, új link készüljön. A régi link legyen visszavonható.
 - A tokenhez cég, munkalap, résztvevő, lejárat és visszavonási állapot tartozzon. A külső hozzáférés a link és a munkalap lejárata közül a korábbinál szűnjön meg.
 - Minden külső művelet ellenőrizze a tokent vagy az abból létrehozott korlátozott munkamenetet, a munkalap állapotát, lejáratát és a résztvevő jogosultságát.
@@ -227,4 +233,4 @@ Kiemelt ellenőrzések:
 
 Munka végén magyarul írd le, mi készült el, mit ellenőriztél, mi maradt szimulált és mi a következő szükséges lépés. Ha valamit nem tudtál futtatni, nevezd meg pontosan.
 
-Az első fejlesztési feladat: vizsgáld meg a meglévő projektet, vesd össze ezzel a fájllal, készíts rövid M1 megvalósítási tervet, majd a meglévő alapokra építve készítsd el a működő demót. Ne kezdj automatikus keretrendszercserébe vagy korai Supabase-integrációba.
+Az M1 demó elkészült, a fejlesztés erre az alapra épül. Ne kezdj automatikus keretrendszercserébe. A felületen a `worker` szerep neve „Szakember”, szakmához kötött megnevezés ne kerüljön a termékbe.
