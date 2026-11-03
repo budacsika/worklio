@@ -70,13 +70,13 @@ export function CommentComposer({
           aria-label="Komment"
           rows={1}
           maxLength={2000}
-          className="max-h-32 min-h-11"
+          className="max-h-32 min-h-11 rounded-xl"
         />
         <Button type="submit" size="icon" className="size-11 shrink-0" aria-label="Küldés" disabled={busy || body.trim() === ""}>
           <Send aria-hidden />
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">Amit ide írsz vagy csatolsz, a munkalap minden résztvevője látja.</p>
+      <p className="px-1 text-xs text-muted-foreground">Amit ide írsz vagy csatolsz, a munkalap minden résztvevője látja.</p>
     </form>
   );
 }

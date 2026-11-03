@@ -1,18 +1,21 @@
 import { MessageSquare } from "lucide-react";
 import { EmptyState } from "@/components/feedback";
-import { type FeedItem } from "@/domain/activity";
-import { ACTOR_ROLE_LABELS, type ActorRole } from "@/domain/participant";
+import { type Comment, type FeedItem, isWorkerSignal } from "@/domain/activity";
+import { ACTOR_ROLE_LABELS } from "@/domain/participant";
 import { formatDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { eventText } from "./event-text";
 
-const ROLE_STYLES: Record<ActorRole, string> = {
-  admin: "bg-secondary",
-  customer: "bg-sky-50",
-  worker: "bg-emerald-50",
-};
+/** Kinek a szemszögéből látszik a folyam: a saját üzenetek jobbra kerülnek. */
+export type FeedViewer = { kind: "admin" } | { kind: "participant"; participantId: string };
 
-export function Feed({ items, timeZone }: { items: FeedItem[]; timeZone: string }) {
+function isOwn(comment: Comment, viewer: FeedViewer): boolean {
+  return viewer.kind === "admin"
+    ? comment.authorRole === "admin"
+    : comment.authorParticipantId === viewer.participantId;
+}
+
+export function Feed({ items, timeZone, viewer }: { items: FeedItem[]; timeZone: string; viewer: FeedViewer }) {
   if (items.length === 0) {
     return (
       <EmptyState icon={MessageSquare} title="Még nincs üzenet">
@@ -22,38 +25,49 @@ export function Feed({ items, timeZone }: { items: FeedItem[]; timeZone: string 
   }
 
   return (
-    <ol className="space-y-3" data-testid="feed">
-      {items.map((item) => (
-        <li key={item.id}>
-          {item.kind === "comment" ? (
-            <article className={cn("rounded-xl p-3", ROLE_STYLES[item.comment.authorRole])}>
-              <header className="mb-1 flex flex-wrap items-baseline gap-x-2 text-xs">
-                <span className="text-sm font-semibold">{item.comment.authorName}</span>
-                <span className="text-muted-foreground">{ACTOR_ROLE_LABELS[item.comment.authorRole]}</span>
-                <time className="ml-auto text-muted-foreground" dateTime={item.createdAt}>
+    <ol className="space-y-2.5" data-testid="feed">
+      {items.map((item) => {
+        if (item.kind === "comment") {
+          const own = isOwn(item.comment, viewer);
+          return (
+            <li key={item.id} className={cn("flex", own && "justify-end")}>
+              <article
+                className={cn(
+                  "max-w-[85%] rounded-2xl px-3.5 py-2.5",
+                  own ? "rounded-br-md bg-sidebar text-sidebar-foreground" : "rounded-bl-md bg-muted",
+                )}
+              >
+                <header className="mb-0.5 flex flex-wrap items-baseline gap-x-2 text-xs">
+                  <span className="font-bold">{item.comment.authorName}</span>
+                  <span className="opacity-70">{ACTOR_ROLE_LABELS[item.comment.authorRole]}</span>
+                </header>
+                <p className="text-sm wrap-anywhere whitespace-pre-wrap">{item.comment.body}</p>
+                <time className="mt-1 block text-[0.7rem] opacity-60" dateTime={item.createdAt}>
                   {formatDateTime(item.createdAt, timeZone)}
                 </time>
-              </header>
-              <p className="text-sm wrap-anywhere whitespace-pre-wrap">{item.comment.body}</p>
-            </article>
-          ) : (
+              </article>
+            </li>
+          );
+        }
+
+        const { data, actorName } = item.event;
+        const signal = isWorkerSignal(data);
+        return (
+          <li key={item.id} className="flex justify-center">
             <p
               className={cn(
-                "flex flex-wrap items-baseline gap-x-2 px-3 text-xs text-muted-foreground",
-                item.event.data.type === "quick_status" && "font-medium text-foreground",
+                "rounded-full px-3 py-1 text-center text-xs",
+                signal ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground",
               )}
             >
-              <span>
-                {item.event.data.type === "quick_status" && `${item.event.actorName}: `}
-                {eventText(item.event.data)}
-              </span>
-              <time className="ml-auto" dateTime={item.createdAt}>
+              {eventText(data, actorName, timeZone)}
+              <time className="ml-1.5 opacity-70" dateTime={item.createdAt}>
                 {formatDateTime(item.createdAt, timeZone)}
               </time>
             </p>
-          )}
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ol>
   );
 }

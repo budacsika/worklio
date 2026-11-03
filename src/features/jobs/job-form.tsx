@@ -22,6 +22,7 @@ import { fromLocalInput, toLocalInput } from "@/lib/datetime";
 
 interface InstructionDraft {
   key: number;
+  id?: string;
   category: InstructionCategory;
   text: string;
 }
@@ -72,7 +73,7 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
 
   const [values, setValues] = useState<FormValues>(() => (detail ? valuesOf(detail, timeZone) : emptyValues()));
   const [instructions, setInstructions] = useState<InstructionDraft[]>(
-    () => detail?.instructions.map((item, key) => ({ key, category: item.category, text: item.text })) ?? [],
+    () => detail?.instructions.map((item, key) => ({ key, id: item.id, category: item.category, text: item.text })) ?? [],
   );
   const [nextKey, setNextKey] = useState(() => (detail?.instructions.length ?? 0) + 1);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -93,7 +94,7 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
       arrivalWindowEnd: utc(values.arrivalWindowEnd),
       description: values.description,
       expiresAt: utc(values.expiresAt),
-      instructions: instructions.map(({ category, text }) => ({ category, text })),
+      instructions: instructions.map(({ id, category, text }) => ({ id, category, text })),
     };
   }
 
@@ -126,8 +127,8 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="max-w-3xl space-y-5">
-      <fieldset className="space-y-4 rounded-xl border bg-card p-4">
-        <legend className="px-1 text-sm font-semibold">Alapadatok</legend>
+      <section className="min-w-0 space-y-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/6">
+        <h2 className="font-display text-lg font-bold tracking-tight">Alapadatok</h2>
         <Field id="title" label="Munka címe" required error={errors.title}>
           <Input id="title" value={values.title} onChange={(event) => update("title", event.target.value)} className="h-10" aria-invalid={!!errors.title} />
         </Field>
@@ -137,11 +138,11 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
         <Field id="description" label="Leírás" error={errors.description}>
           <Textarea id="description" rows={4} value={values.description} onChange={(event) => update("description", event.target.value)} />
         </Field>
-      </fieldset>
+      </section>
 
-      <fieldset className="space-y-4 rounded-xl border bg-card p-4">
-        <legend className="px-1 text-sm font-semibold">Időpontok ({timeZone})</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <section className="min-w-0 space-y-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/6">
+        <h2 className="font-display text-lg font-bold tracking-tight">Időpontok ({timeZone})</h2>
+        <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
           <Field id="plannedStart" label="Tervezett kezdés" required error={errors.plannedStart}>
             <Input id="plannedStart" type="datetime-local" value={values.plannedStart} onChange={(event) => update("plannedStart", event.target.value)} className="h-10" />
           </Field>
@@ -158,11 +159,11 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
         <Field id="expiresAt" label="Automatikus lejárat" hint="Ekkor minden külső link megszűnik. Üresen hagyva csak kézzel zárható le." error={errors.expiresAt}>
           <Input id="expiresAt" type="datetime-local" value={values.expiresAt} onChange={(event) => update("expiresAt", event.target.value)} className="h-10" />
         </Field>
-      </fieldset>
+      </section>
 
-      <fieldset className="space-y-3 rounded-xl border bg-card p-4">
-        <legend className="px-1 text-sm font-semibold">Kiemelt helyszíni tudnivalók</legend>
-        <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-950">
+      <section className="min-w-0 space-y-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/6">
+        <h2 className="font-display text-lg font-bold tracking-tight">Kiemelt helyszíni tudnivalók</h2>
+        <p className="flex items-start gap-2 rounded-xl bg-muted p-2.5 text-xs font-medium">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           Minden, ami ide kerül, a munkalap minden résztvevőjének látszik, a kapukód és a kulcs helye is.
         </p>
@@ -224,10 +225,10 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
         >
           <Plus aria-hidden /> Tudnivaló hozzáadása
         </Button>
-      </fieldset>
+      </section>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="h-11 md:h-9" disabled={busy}>
+        <Button type="submit" className="h-11 px-5" disabled={busy}>
           {detail ? "Mentés" : "Munkalap létrehozása"}
         </Button>
         {!detail && (
@@ -246,7 +247,7 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
 export function NewJobPage() {
   return (
     <>
-      <h1 className="mb-5 text-2xl font-semibold tracking-tight">Új munkalap</h1>
+      <h1 className="mb-5 font-display text-3xl font-extrabold tracking-tight md:text-5xl">Új munkalap</h1>
       <JobFormFields detail={null} />
     </>
   );
@@ -257,7 +258,7 @@ export function EditJobPage({ jobId }: { jobId: string }) {
 
   return (
     <>
-      <h1 className="mb-5 text-2xl font-semibold tracking-tight">Munkalap szerkesztése</h1>
+      <h1 className="mb-5 font-display text-3xl font-extrabold tracking-tight md:text-5xl">Munkalap szerkesztése</h1>
       {detail.status === "loading" && <LoadingState />}
       {detail.status === "error" && <ErrorState message={errorMessage(detail.error)} />}
       {detail.status === "ready" &&

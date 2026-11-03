@@ -34,7 +34,7 @@ export function TransparencyNotice({ participantId }: { participantId: string })
   if (!visible) return null;
 
   return (
-    <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-testid="transparency-notice">
+    <div className="rounded-2xl bg-card p-4 text-sm ring-1 ring-foreground/6" data-testid="transparency-notice">
       <p className="flex gap-2">
         <Eye className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>
@@ -42,7 +42,7 @@ export function TransparencyNotice({ participantId }: { participantId: string })
           Akinél a link van, hozzáfér, ezért ne add tovább. A megadott nevek nem igazolt személyazonosságok.
         </span>
       </p>
-      <Button variant="outline" className="mt-2 h-10 w-full bg-card" onClick={dismiss}>
+      <Button variant="secondary" className="mt-3 h-11 w-full" onClick={dismiss}>
         Értem
       </Button>
     </div>

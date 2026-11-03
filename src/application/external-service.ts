@@ -1,8 +1,10 @@
 import { evaluateAccess } from "@/domain/access";
 import { AccessDeniedError, AppError } from "@/domain/errors";
 import { type Job } from "@/domain/job";
-import { toPublicParticipant, type JobParticipant } from "@/domain/participant";
+import { toPublicParticipant, type JobParticipant, type ParticipantRole } from "@/domain/participant";
+import { allowedSignals, expectedArrivalAfterDelay, workerProgress } from "@/domain/worker-progress";
 import {
+  appendInstruction,
   buildSharedView,
   recordEvent,
   simulateNotifications,
@@ -13,10 +15,12 @@ import {
 import { type Dependencies } from "./ports";
 import {
   commentBodySchema,
+  instructionInputSchema,
   parseOrThrow,
-  quickStatusInputSchema,
   validateFile,
-  type QuickStatusInput,
+  workerSignalInputSchema,
+  type InstructionInput,
+  type WorkerSignalInput,
 } from "./schemas";
 import { type ExternalSheetView, type FileDownload } from "./views";
 
@@ -24,14 +28,15 @@ export interface ExternalService {
   openSheet(rawToken: string): Promise<ExternalSheetView>;
   addComment(rawToken: string, body: string): Promise<void>;
   addAttachment(rawToken: string, file: File): Promise<void>;
-  sendQuickStatus(rawToken: string, input: QuickStatusInput): Promise<void>;
+  addInstruction(rawToken: string, input: InstructionInput): Promise<void>;
+  sendWorkerSignal(rawToken: string, input: WorkerSignalInput): Promise<void>;
   getAttachmentFile(rawToken: string, attachmentId: string): Promise<FileDownload>;
 }
 
 interface AccessContext {
   job: Job;
   participant: JobParticipant;
-  actor: Actor;
+  actor: Actor & { role: ParticipantRole };
 }
 
 /**
@@ -91,18 +96,41 @@ export function createExternalService(deps: Dependencies): ExternalService {
       await storeAttachment(deps, job, actor, file);
     },
 
-    async sendQuickStatus(rawToken, rawInput) {
+    async addInstruction(rawToken, rawInput) {
+      const { job, participant, actor } = await authorize(rawToken);
+      if (participant.role !== "customer") {
+        throw new AppError("forbidden", "Helyszíni tudnivalót az ügyfél vagy az adminisztrátor vehet fel.");
+      }
+      const input = parseOrThrow(instructionInputSchema, rawInput);
+      await appendInstruction(deps, job, actor, input);
+    },
+
+    async sendWorkerSignal(rawToken, rawInput) {
       const { job, participant, actor } = await authorize(rawToken);
       if (participant.role !== "worker") {
-        throw new AppError("forbidden", "Gyors állapotüzenetet csak a munkát végző küldhet.");
+        throw new AppError("forbidden", "Gyors jelzést csak a munkát végző küldhet.");
       }
-      const input = parseOrThrow(quickStatusInputSchema, rawInput);
-      await recordEvent(deps, job, actor, {
-        type: "quick_status",
-        kind: input.kind,
-        delayMinutes: input.kind === "delayed" ? input.delayMinutes : null,
-      });
-      await simulateNotifications(deps, job, input.kind === "delayed" ? "delay" : "status", actor);
+      const input = parseOrThrow(workerSignalInputSchema, rawInput);
+
+      const events = await deps.events.listByJob(job.companyId, job.id);
+      const [own] = workerProgress([toPublicParticipant(participant)], events);
+      if (!allowedSignals(own.stage).includes(input.signal)) {
+        throw new AppError("conflict", "Ez a jelzés most nem küldhető.");
+      }
+
+      // A jelzés csak esemény: a munkalap státuszát és az eredeti időpontot nem írja át.
+      if (input.signal === "delayed") {
+        const delayMinutes = input.delayMinutes ?? 0;
+        await recordEvent(deps, job, actor, {
+          type: "delayed",
+          delayMinutes,
+          expectedArrivalAt: expectedArrivalAfterDelay(job, delayMinutes, deps.clock.now()),
+        });
+        await simulateNotifications(deps, job, "delay", actor);
+        return;
+      }
+      await recordEvent(deps, job, actor, { type: input.signal });
+      await simulateNotifications(deps, job, "progress", actor);
     },
 
     async getAttachmentFile(rawToken, attachmentId) {

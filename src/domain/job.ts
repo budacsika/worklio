@@ -1,3 +1,5 @@
+import { type ActorRole } from "./participant";
+
 export const JOB_STATUSES = [
   "draft",
   "scheduled",
@@ -56,7 +58,13 @@ export interface JobInstruction {
   jobId: string;
   category: InstructionCategory;
   text: string;
+  addedByRole: ActorRole;
+  addedByName: string;
+  createdAt: string;
 }
+
+/** Kik vehetnek fel tudnivalót a munkalap létrehozása után. */
+export const MAX_INSTRUCTIONS_PER_JOB = 20;
 
 /** Az admin által kézzel választható átmenetek. A `closed` külön művelet, az `expired` az időből adódik. */
 const MANUAL_TRANSITIONS: Record<JobStatus, readonly JobStatus[]> = {

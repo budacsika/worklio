@@ -13,6 +13,7 @@ import {
 } from "@/domain/job";
 import { notificationPreview, type Notification } from "@/domain/notification";
 import {
+  appendInstruction,
   buildSharedView,
   recordEvent,
   simulateNotifications,
@@ -23,10 +24,12 @@ import {
 import { type Dependencies } from "./ports";
 import {
   commentBodySchema,
+  instructionInputSchema,
   jobInputSchema,
   parseOrThrow,
   participantInputSchema,
   validateFile,
+  type InstructionInput,
   type JobInput,
   type ParticipantInput,
 } from "./schemas";
@@ -50,6 +53,7 @@ export interface AdminService {
   issueLink(participantId: string): Promise<IssuedLink>;
   revokeLink(participantId: string): Promise<void>;
   addComment(jobId: string, body: string): Promise<void>;
+  addInstruction(jobId: string, input: InstructionInput): Promise<void>;
   addAttachment(jobId: string, file: File): Promise<void>;
   getAttachmentFile(attachmentId: string): Promise<FileDownload>;
   listNotifications(): Promise<Notification[]>;
@@ -68,7 +72,7 @@ export function createAdminService(deps: Dependencies): AdminService {
     return session;
   }
 
-  function actorOf(session: AdminSession): Actor {
+  function actorOf(session: AdminSession): Actor & { role: "admin" } {
     return { role: "admin", name: session.userName, participantId: null };
   }
 
@@ -102,14 +106,23 @@ export function createAdminService(deps: Dependencies): AdminService {
     }
   }
 
-  async function saveInstructions(job: Job, input: JobInput): Promise<void> {
-    const items: JobInstruction[] = input.instructions.map((item) => ({
-      id: deps.ids.next(),
-      companyId: job.companyId,
-      jobId: job.id,
-      category: item.category,
-      text: item.text,
-    }));
+  /** A meglévő tudnivalók megőrzik a szerzőjüket, például az ügyfél által felvettek. */
+  async function saveInstructions(job: Job, input: JobInput, session: AdminSession): Promise<void> {
+    const existing = await deps.instructions.listByJob(job.companyId, job.id);
+    const items: JobInstruction[] = input.instructions.map((item) => {
+      const previous = existing.find((candidate) => candidate.id === item.id);
+      if (previous) return { ...previous, category: item.category, text: item.text };
+      return {
+        id: deps.ids.next(),
+        companyId: job.companyId,
+        jobId: job.id,
+        category: item.category,
+        text: item.text,
+        addedByRole: "admin",
+        addedByName: session.userName,
+        createdAt: deps.clock.now().toISOString(),
+      };
+    });
     await deps.instructions.replaceForJob(job.companyId, job.id, items);
   }
 
@@ -196,7 +209,7 @@ export function createAdminService(deps: Dependencies): AdminService {
         updatedAt: now,
       };
       await deps.jobs.insert(job);
-      await saveInstructions(job, input);
+      await saveInstructions(job, input, session);
       await recordEvent(deps, job, actorOf(session), { type: "job_created" });
       return job.id;
     },
@@ -210,7 +223,7 @@ export function createAdminService(deps: Dependencies): AdminService {
       const { instructions: _instructions, ...fields } = input;
       const updated: Job = { ...job, ...fields, updatedAt: deps.clock.now().toISOString() };
       await deps.jobs.update(updated);
-      await saveInstructions(updated, input);
+      await saveInstructions(updated, input, session);
       await recordEvent(deps, updated, actorOf(session), { type: "job_updated" });
     },
 
@@ -339,6 +352,13 @@ export function createAdminService(deps: Dependencies): AdminService {
         createdAt: deps.clock.now().toISOString(),
       });
       await simulateNotifications(deps, job, "comment", actorOf(session));
+    },
+
+    async addInstruction(jobId, rawInput) {
+      const session = requireSession();
+      const job = await requireWritableJob(session, jobId);
+      const input = parseOrThrow(instructionInputSchema, rawInput);
+      await appendInstruction(deps, job, actorOf(session), input);
     },
 
     async addAttachment(jobId, file) {

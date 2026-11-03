@@ -1,10 +1,17 @@
 import { z } from "zod";
-import { ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES, QUICK_STATUS_KINDS } from "@/domain/activity";
+import { ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_DELAY_MINUTES, WORKER_SIGNALS } from "@/domain/activity";
 import { AppError } from "@/domain/errors";
 import { INSTRUCTION_CATEGORIES } from "@/domain/job";
 import { PARTICIPANT_ROLES } from "@/domain/participant";
 
 const isoDate = z.iso.datetime({ message: "Adj meg érvényes időpontot." });
+
+export const instructionInputSchema = z.object({
+  category: z.enum(INSTRUCTION_CATEGORIES),
+  text: z.string().trim().min(1, "Írd be a tudnivalót, vagy töröld a sort.").max(500, "Legfeljebb 500 karakter lehet."),
+});
+
+export type InstructionInput = z.infer<typeof instructionInputSchema>;
 
 export const jobInputSchema = z
   .object({
@@ -17,12 +24,7 @@ export const jobInputSchema = z
     description: z.string().trim().max(5000, "Legfeljebb 5000 karakter lehet."),
     expiresAt: isoDate.nullable(),
     instructions: z
-      .array(
-        z.object({
-          category: z.enum(INSTRUCTION_CATEGORIES),
-          text: z.string().trim().min(1, "Írd be a tudnivalót, vagy töröld a sort.").max(500, "Legfeljebb 500 karakter lehet."),
-        }),
-      )
+      .array(instructionInputSchema.extend({ id: z.string().optional() }))
       .max(20, "Legfeljebb 20 tudnivaló adható meg."),
   })
   .superRefine((value, ctx) => {
@@ -72,17 +74,22 @@ export const commentBodySchema = z
   .min(1, "Írj üzenetet a küldéshez.")
   .max(2000, "Legfeljebb 2000 karakter lehet.");
 
-export const quickStatusInputSchema = z
+export const workerSignalInputSchema = z
   .object({
-    kind: z.enum(QUICK_STATUS_KINDS),
-    delayMinutes: z.number().int().min(1).max(600).nullable(),
+    signal: z.enum(WORKER_SIGNALS),
+    delayMinutes: z
+      .number("Add meg a késés mértékét percben.")
+      .int("Egész percet adj meg.")
+      .min(1, "Legalább 1 perc lehet.")
+      .max(MAX_DELAY_MINUTES, `Legfeljebb ${MAX_DELAY_MINUTES} perc lehet.`)
+      .nullable(),
   })
-  .refine((value) => value.kind !== "delayed" || value.delayMinutes !== null, {
+  .refine((value) => value.signal !== "delayed" || value.delayMinutes !== null, {
     path: ["delayMinutes"],
     message: "Add meg a késés mértékét.",
   });
 
-export type QuickStatusInput = z.infer<typeof quickStatusInputSchema>;
+export type WorkerSignalInput = z.infer<typeof workerSignalInputSchema>;
 
 export function validateFile(file: { name: string; type: string; size: number }): void {
   if (!(ATTACHMENT_MIME_TYPES as readonly string[]).includes(file.type)) {

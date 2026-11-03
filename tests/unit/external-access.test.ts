@@ -131,20 +131,112 @@ describe("külső hozzáférés", () => {
     });
   });
 
-  it("gyors állapotüzenetet csak a munkát végző küldhet", async () => {
+  it("gyors jelzést csak a munkát végző küldhet", async () => {
     const { customerToken } = await createJobWithLinks(api);
     await expect(
-      api.external.sendQuickStatus(customerToken, { kind: "on_the_way", delayMinutes: null }),
+      api.external.sendWorkerSignal(customerToken, { signal: "on_the_way", delayMinutes: null }),
     ).rejects.toMatchObject({ code: "forbidden" });
   });
 
-  it("a késés látszik, de az eredeti időpontot nem írja át", async () => {
-    const { jobId, workerToken } = await createJobWithLinks(api);
-    const before = (await api.admin.getJob(jobId)).job.plannedStart;
-    await api.external.sendQuickStatus(workerToken, { kind: "delayed", delayMinutes: 20 });
+  it("a késés esemény percet, résztvevőt és várható érkezést tárol, az időpontot nem írja át", async () => {
+    const { jobId, workerId, workerToken } = await createJobWithLinks(api);
+    const before = (await api.admin.getJob(jobId)).job;
+    await api.external.sendWorkerSignal(workerToken, { signal: "delayed", delayMinutes: 25 });
+
     const detail = await api.admin.getJob(jobId);
-    expect(detail.delay?.data).toMatchObject({ kind: "delayed", delayMinutes: 20 });
-    expect(detail.job.plannedStart).toBe(before);
+    expect(detail.job.plannedStart).toBe(before.plannedStart);
+    expect(detail.job.status).toBe(before.status);
+    expect(detail.progress).toEqual([
+      expect.objectContaining({
+        participantId: workerId,
+        stage: "delayed",
+        delayMinutes: 25,
+        expectedArrivalAt: "2026-11-12T08:25:00.000Z",
+      }),
+    ]);
+    const event = detail.adminEvents.find((item) => item.data.type === "delayed");
+    expect(event).toMatchObject({ participantId: workerId, actorRole: "worker" });
+    expect(detail.notifications.some((item) => item.type === "delay")).toBe(true);
+  });
+
+  it("a jelzés percek nélkül vagy hibás értékkel nem fogadható el", async () => {
+    const { workerToken } = await createJobWithLinks(api);
+    await expect(
+      api.external.sendWorkerSignal(workerToken, { signal: "delayed", delayMinutes: null }),
+    ).rejects.toMatchObject({ code: "validation" });
+    await expect(
+      api.external.sendWorkerSignal(workerToken, { signal: "delayed", delayMinutes: 601 }),
+    ).rejects.toMatchObject({ code: "validation" });
+  });
+
+  it("az Elkészültem nem zárja le a munkát, több szakember külön követhető", async () => {
+    const { jobId, workerToken } = await createJobWithLinks(api);
+    await api.admin.addParticipant(jobId, { displayName: "Második", role: "worker", contact: null });
+    const second = (await api.admin.getJob(jobId)).adminParticipants.find((item) => item.displayName === "Második");
+    const secondLink = await api.admin.issueLink(second!.id);
+
+    await api.external.sendWorkerSignal(workerToken, { signal: "arrived", delayMinutes: null });
+    await api.external.sendWorkerSignal(workerToken, { signal: "finished", delayMinutes: null });
+    await api.external.sendWorkerSignal(secondLink.rawToken, { signal: "on_the_way", delayMinutes: null });
+
+    const detail = await api.admin.getJob(jobId);
+    expect(detail.job.status).toBe("scheduled");
+    expect(detail.readOnly).toBe(false);
+    expect(detail.progress.map((item) => item.stage)).toEqual(["finished", "on_the_way"]);
+    await expect(api.external.openSheet(workerToken)).resolves.toBeTruthy();
+  });
+
+  it("a munkafolyamattal ellentétes jelzés elutasítva", async () => {
+    const { workerToken } = await createJobWithLinks(api);
+    await expect(
+      api.external.sendWorkerSignal(workerToken, { signal: "finished", delayMinutes: null }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await api.external.sendWorkerSignal(workerToken, { signal: "arrived", delayMinutes: null });
+    await expect(
+      api.external.sendWorkerSignal(workerToken, { signal: "delayed", delayMinutes: 10 }),
+    ).rejects.toMatchObject({ code: "conflict" });
+  });
+
+  it("az ügyfél felvehet helyszíni tudnivalót, ami mindenkinek látszik", async () => {
+    const { jobId, customerToken, workerToken } = await createJobWithLinks(api);
+    await api.external.addInstruction(customerToken, { category: "keys", text: "Kulcs a lábtörlő alatt" });
+
+    const worker = await api.external.openSheet(workerToken);
+    const added = worker.instructions.find((item) => item.category === "keys");
+    expect(added).toMatchObject({ text: "Kulcs a lábtörlő alatt", addedByRole: "customer", addedByName: "Ügyfél" });
+
+    const detail = await api.admin.getJob(jobId);
+    expect(detail.instructions).toHaveLength(2);
+    expect(JSON.stringify(detail.notifications)).not.toContain("lábtörlő");
+    expect(JSON.stringify(detail.feed)).not.toContain("lábtörlő");
+  });
+
+  it("szakember nem vehet fel tudnivalót, lezárt munkára senki", async () => {
+    const { jobId, customerToken, workerToken } = await createJobWithLinks(api);
+    const input = { category: "other", text: "x" } as const;
+    await expect(api.external.addInstruction(workerToken, input)).rejects.toMatchObject({ code: "forbidden" });
+    await api.admin.closeJob(jobId);
+    await expect(api.external.addInstruction(customerToken, input)).rejects.toMatchObject({ reason: "closed" });
+    await expect(api.admin.addInstruction(jobId, input)).rejects.toMatchObject({ code: "conflict" });
+  });
+
+  it("admin szerkesztéskor az ügyfél tudnivalója megőrzi a szerzőjét", async () => {
+    const { jobId, customerToken } = await createJobWithLinks(api);
+    await api.external.addInstruction(customerToken, { category: "keys", text: "Kulcs" });
+    const { instructions } = await api.admin.getJob(jobId);
+
+    await api.admin.updateJob(
+      jobId,
+      jobInput({
+        instructions: instructions.map(({ id, category, text }) => ({ id, category, text: `${text} frissítve` })),
+      }),
+    );
+
+    const updated = (await api.admin.getJob(jobId)).instructions;
+    expect(updated.find((item) => item.category === "keys")).toMatchObject({
+      addedByName: "Ügyfél",
+      text: "Kulcs frissítve",
+    });
   });
 
   it("az értesítés szimulált, és nem tartalmaz érzékeny adatot", async () => {

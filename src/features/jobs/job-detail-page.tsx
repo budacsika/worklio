@@ -8,10 +8,12 @@ import { ErrorState, LoadingState } from "@/components/feedback";
 import { DemoBadge } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
 import { allowedManualTransitions, type JobStatus } from "@/domain/job";
+import { allWorkersFinished } from "@/domain/worker-progress";
 import { AttachmentList } from "@/features/job-sheet/attachments";
 import { CommentComposer } from "@/features/job-sheet/comment-composer";
 import { Feed } from "@/features/job-sheet/feed";
-import { DelayBanner, InstructionList, JobFacts, Section } from "@/features/job-sheet/job-sections";
+import { InstructionComposer } from "@/features/job-sheet/instruction-composer";
+import { InstructionList, JobFacts, ProgressBanner, Section } from "@/features/job-sheet/job-sections";
 import { NotificationList } from "@/features/notifications/notification-list";
 import { errorMessage, runAction } from "@/features/shared/run-action";
 import { StatusBadge } from "@/features/shared/status-badge";
@@ -36,21 +38,21 @@ function StatusActions({ detail }: { detail: AdminJobDetail }) {
       {allowedManualTransitions(job.status).map((to) => (
         <Button
           key={to}
-          variant="outline"
-          className="h-10 md:h-8"
+          variant={to === "cancelled" ? "outline" : "default"}
+          className="h-11 md:h-9"
           onClick={() => void runAction(() => api.changeStatus(job.id, to), "Állapot frissítve.")}
         >
           {TRANSITION_LABELS[to]}
         </Button>
       ))}
-      <Button asChild variant="outline" className="h-10 md:h-8">
+      <Button asChild variant="outline" className="h-11 md:h-9">
         <Link href={`/admin/munkak/${job.id}/szerkesztes`}>
           <Pencil aria-hidden /> Szerkesztés
         </Link>
       </Button>
       <ConfirmButton
         variant="destructive"
-        className="h-10 md:h-8"
+        className="h-11 md:h-9"
         dialogTitle="Lezárod a munkalapot?"
         description="Minden külső link azonnal megszűnik, a munkalap az archívumba kerül. Ez nem vonható vissza."
         confirmLabel="Lezárás"
@@ -63,7 +65,7 @@ function StatusActions({ detail }: { detail: AdminJobDetail }) {
       </ConfirmButton>
       <ConfirmButton
         variant="ghost"
-        className="h-10 md:h-8"
+        className="h-11 md:h-9"
         dialogTitle="Szimulálod a lejáratot?"
         description="Bemutatóhoz: a munkalap lejárati ideje mostanra áll, így a külső linkek megszűnnek."
         confirmLabel="Lejárat szimulálása"
@@ -92,19 +94,24 @@ function JobDetail({ detail }: { detail: AdminJobDetail }) {
         {detail.readOnly ? "Archívum" : "Munkalapok"}
       </Link>
 
-      <header className="mb-5 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{job.title}</h1>
+      <header className="mb-4 rounded-3xl bg-sidebar p-5 text-sidebar-foreground md:p-7">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-3xl leading-[1.05] font-extrabold tracking-tight wrap-anywhere md:text-5xl">
+            {job.title}
+          </h1>
           <StatusBadge status={job.status} />
         </div>
         <JobFacts view={detail} />
         {job.expiresAt && !detail.readOnly && (
-          <p className="text-xs text-muted-foreground">Automatikus lejárat: {formatDateTime(job.expiresAt, timeZone)}</p>
+          <p className="mt-2 text-xs opacity-70">Automatikus lejárat: {formatDateTime(job.expiresAt, timeZone)}</p>
         )}
+      </header>
+
+      <div className="mb-4 space-y-3">
         {detail.readOnly ? (
           <p
             data-testid="archive-banner"
-            className="flex items-center gap-2 rounded-xl border bg-muted p-3 text-sm"
+            className="flex items-center gap-2 rounded-2xl bg-muted p-3 text-sm font-medium"
           >
             <Archive className="size-4 shrink-0" aria-hidden />
             Archív munkalap: csak olvasható, külső link nem nyitja meg.
@@ -112,13 +119,19 @@ function JobDetail({ detail }: { detail: AdminJobDetail }) {
         ) : (
           <StatusActions detail={detail} />
         )}
-      </header>
+      </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          <DelayBanner view={detail} />
+          <ProgressBanner view={detail} />
+          {allWorkersFinished(detail.progress) && (job.status === "scheduled" || job.status === "in_progress") && (
+            <p data-testid="all-finished" className="rounded-2xl bg-card p-3.5 text-sm font-medium ring-1 ring-foreground/6">
+              Minden szakember jelezte, hogy végzett. Ha rendben van, jelöld a munkát elvégzettnek.
+            </p>
+          )}
           <Section title="Kiemelt helyszíni tudnivalók">
             <InstructionList instructions={detail.instructions} />
+            {!detail.readOnly && <InstructionComposer onAdd={(input) => api.addInstruction(job.id, input)} />}
           </Section>
           {job.description && (
             <Section title="Leírás">
@@ -133,7 +146,7 @@ function JobDetail({ detail }: { detail: AdminJobDetail }) {
             />
           </Section>
           <Section title="Közös üzenetfolyam">
-            <Feed items={detail.feed} timeZone={timeZone} />
+            <Feed items={detail.feed} timeZone={timeZone} viewer={{ kind: "admin" }} />
             {!detail.readOnly && (
               <div className="mt-4 border-t pt-4">
                 <CommentComposer

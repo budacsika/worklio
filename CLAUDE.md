@@ -41,7 +41,7 @@ Saját cége munkáit kezeli: létrehozás, szerkesztés, ütemezés, résztvev�
 
 ### Külső résztvevők
 
-Az ügyfél (`customer`) és a munkát végző résztvevő (`worker`) kizárólag a hozzájuk rendelt munkához fér hozzá. Aktív hozzáféréssel megtekinthetik a munkalapot, kommentelhetnek és csatolhatnak. A munkavégző gyors állapotüzeneteket küldhet. Nem módosíthatják a cég beállításait, az alapütemezést vagy mások jogosultságait, és nem zárhatják le a munkalapot.
+Az ügyfél (`customer`) és a munkát végző résztvevő (`worker`) kizárólag a hozzájuk rendelt munkához fér hozzá. Aktív hozzáféréssel megtekinthetik a munkalapot, kommentelhetnek és csatolhatnak. Az ügyfél kiemelt helyszíni tudnivalót vehet fel, mert a munkafelvevő ezeket nem mindig ismeri. A munkavégző saját előrehaladási jelzéseket küldhet. Nem módosíthatják a cég beállításait, az alapütemezést vagy mások jogosultságait, és nem zárhatják le a munkalapot.
 
 A megjelenített név lehet keresztnév vagy rövidített név, például `Attila` vagy `B. Attila`. Nem kell kötelezően teljes nevet vagy fiókot kérni. A link birtoklása hozzáférést jelent; a megadott név nem igazolt személyazonosság.
 
@@ -61,7 +61,8 @@ A megjelenített név lehet keresztnév vagy rövidített név, például `Attil
 - Mobilon áttekinthető fejléc, cím, időpont, státusz és kiemelt helyszíni információk.
 - Időrendi, szerzővel, szerepkörrel és időbélyeggel megjelenő közös kommentfolyam.
 - PDF- és fotócsatolás, megtekintés és jogosultság szerinti letöltés.
-- Gyorsgombok, például „Úton vagyok”, „Megérkeztem”, „20 percet késem”. A késés üzenet és esemény, önmagában nem írja át az eredeti időpontot.
+- Gyorsgombok: „Úton vagyok”, „Megérkeztem”, „Késem”, „Elkészültem”. A gombok a szakember saját munkafolyamatát követik, a jelzések szakemberenként a munkalap tetején látszanak.
+- A jelzések események: nem változtatják a munkalap státuszát és az eredeti időpontot, és az „Elkészültem” nem zárja le a munkát. A késés mértéke előre megadott vagy egyedi érték.
 - Egyértelmű visszajelzés mentéskor, hibánál, üres listánál, betöltéskor és érvénytelen hozzáférésnél.
 - Rövid figyelmeztetés a közös tartalom láthatóságáról. A kapukód és a kulcs helye is minden résztvevőnek látszik, ha felkerül a munkalapra.
 
@@ -158,7 +159,7 @@ Az alábbi modell tervezési alap, nem kész migráció. Az M1-ben megvalósíto
 | `access_links` | `id`, `company_id`, `job_id`, `participant_id`, `token_hash`, `expires_at`, `revoked_at`, időbélyegek |
 | `comments` | `id`, `company_id`, `job_id`, ellenőrzött szerzőhivatkozás, `body`, `created_at` |
 | `attachments` | `id`, `company_id`, `job_id`, feltöltő, `storage_path`, `file_name`, `mime_type`, `size`, `created_at` |
-| `job_events` | `id`, `company_id`, `job_id`, esemény típusa, szereplő, minimális eseményadat, `created_at` |
+| `job_events` | `id`, `company_id`, `job_id`, `participant_id`, esemény típusa (például `on_the_way`, `arrived`, `delayed`, `finished`), szereplő, késés percben, várható érkezés, `created_at` |
 | `notifications` | `id`, `company_id`, `job_id`, címzett, eseményhivatkozás, `channel`, `status`, `sent_at` |
 
 Nincs komment- vagy melléklet-láthatósági mező. A kapcsolati adatok meghíváshoz használhatók, nem kell azokat minden résztvevőnek megmutatni. A szerzőt és a céget ne a kliens által szabadon megadott érték alapján fogadd el.
@@ -206,6 +207,7 @@ Megvalósítandó adatvédelmi alapok:
 - Billentyűzetes használhatóság, címkézett mezők, megfelelő kontraszt és érthető hibák.
 - Az admin- és résztvevői nézet legyen egyértelműen megkülönböztethető, a vizuális rendszer maradjon egységes.
 - A dizájn változhat anélkül, hogy az üzleti szabályokat vagy adattárakat újra kellene írni.
+- Vizuális nyelv: tintafekete és lime kontraszt, Bricolage Grotesque címsorok, Geist szövegtörzs. A lime szöveg csak sötét háttéren használható, a tokenek az `src/app/globals.css` fájlban vannak.
 - A PWA statikus alkalmazásvázat gyorsítótárazhat; munkalapadatot, személyes adatot és privát fájlt alapból ne tároljon offline.
 - Kijelentkezéskor és hozzáférésvesztéskor töröld a kapcsolódó kliensállapotot. Az offline szerkesztés és szinkronizálás külön későbbi feladat.
 
@@ -233,4 +235,4 @@ Kiemelt ellenőrzések:
 
 Munka végén magyarul írd le, mi készült el, mit ellenőriztél, mi maradt szimulált és mi a következő szükséges lépés. Ha valamit nem tudtál futtatni, nevezd meg pontosan.
 
-Az M1 demó elkészült, a fejlesztés erre az alapra épül. Ne kezdj automatikus keretrendszercserébe. A felületen a `worker` szerep neve „Szakember”, szakmához kötött megnevezés ne kerüljön a termékbe.
+Az M1 demó elkészült, a fejlesztés erre az alapra épül. A felhasználó döntése szerint egyelőre adatbázis nélkül a funkciókat és a kinézetet csiszoljuk, az M2 későbbre marad. Ne kezdj automatikus keretrendszercserébe. A felületen a `worker` szerep neve „Szakember”, szakmához kötött megnevezés ne kerüljön a termékbe.

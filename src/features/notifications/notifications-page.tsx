@@ -13,7 +13,7 @@ export function NotificationsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Értesítések</h1>
+      <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl">Értesítések</h1>
       <p className="mt-1 mb-5 text-sm text-muted-foreground">
         Szimulált napló: ezek az üzenetek mennének ki élesben. A demó nem küld valódi e-mailt, SMS-t vagy pushüzenetet.
       </p>
@@ -25,7 +25,7 @@ export function NotificationsPage() {
             Linkkiadáskor, kommentnél vagy késésnél jelenik meg az első bejegyzés.
           </EmptyState>
         ) : (
-          <div className="rounded-xl border bg-card p-4">
+          <div className="rounded-2xl bg-card p-5 ring-1 ring-foreground/6">
             <NotificationList items={items.data} timeZone={company.timezone} />
           </div>
         ))}

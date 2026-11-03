@@ -1,5 +1,6 @@
 import { type LinkState } from "@/domain/access";
 import { type Attachment, type FeedItem, type JobEvent } from "@/domain/activity";
+import { type WorkerProgress } from "@/domain/worker-progress";
 import { type AdminSession, type Company } from "@/domain/company";
 import { type Job, type JobInstruction, type JobStatus } from "@/domain/job";
 import { type Notification } from "@/domain/notification";
@@ -15,7 +16,7 @@ export interface SharedJobView {
   participants: PublicParticipant[];
   attachments: Attachment[];
   feed: FeedItem[];
-  delay: JobEvent | null;
+  progress: WorkerProgress[];
 }
 
 export interface ExternalSheetView extends SharedJobView {

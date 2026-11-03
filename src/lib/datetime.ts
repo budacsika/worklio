@@ -65,3 +65,12 @@ export function fromLocalInput(value: string, timeZone: string): string | null {
   const date = new TZDate(+year, +month - 1, +day, +hour, +minute, timeZone);
   return new Date(date.getTime()).toISOString();
 }
+
+/** A listák naptárlapjához: nap, rövid hónap és rövid hétnap. */
+export function formatDayBlock(iso: string, timeZone: string): { day: string; month: string; weekday: string } {
+  return {
+    day: format(iso, timeZone, { day: "2-digit" }).replace(".", ""),
+    month: format(iso, timeZone, { month: "short" }).replace(".", ""),
+    weekday: format(iso, timeZone, { weekday: "short" }),
+  };
+}

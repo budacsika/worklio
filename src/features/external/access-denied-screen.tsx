@@ -29,14 +29,19 @@ const CONTENT: Record<AccessDenialReason, { icon: LucideIcon; title: string; bod
 export function AccessDeniedScreen({ reason }: { reason: AccessDenialReason }) {
   const { icon: Icon, title, body } = CONTENT[reason];
   return (
-    <main className="flex flex-1 items-center justify-center p-6" data-testid="access-denied" data-reason={reason}>
-      <div className="max-w-sm text-center">
-        <Brand className="mb-8 text-primary" />
-        <Icon className="mx-auto mb-4 size-10 text-muted-foreground" aria-hidden />
-        <h1 className="text-xl font-semibold">{title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{body}</p>
-        <p className="mt-4 text-sm text-muted-foreground">Ha még szükséged van rá, kérj új linket a szolgáltatótól.</p>
+    <main
+      className="flex flex-1 flex-col justify-between bg-sidebar p-6 text-sidebar-foreground"
+      data-testid="access-denied"
+      data-reason={reason}
+    >
+      <Brand />
+      <div className="mx-auto w-full max-w-md py-12">
+        <Icon className="mb-6 size-12 text-primary" aria-hidden />
+        <h1 className="font-display text-4xl leading-tight font-extrabold tracking-tight">{title}</h1>
+        <p className="mt-3 opacity-80">{body}</p>
+        <p className="mt-3 opacity-80">Ha még szükséged van rá, kérj új linket a szolgáltatótól.</p>
       </div>
+      <span />
     </main>
   );
 }

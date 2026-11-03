@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
 
 const LINK_STATE: Record<LinkState, { label: string; className: string }> = {
   none: { label: "Nincs link", className: "bg-muted text-muted-foreground" },
-  active: { label: "Aktív link", className: "bg-emerald-50 text-emerald-800" },
-  revoked: { label: "Visszavonva", className: "bg-rose-50 text-rose-800" },
+  active: { label: "Aktív link", className: "bg-primary text-primary-foreground" },
+  revoked: { label: "Visszavonva", className: "bg-rose-200 text-rose-900" },
 };
 
 function LinkDialog({ issued, onClose }: { issued: { url: string; name: string } | null; onClose: () => void }) {
@@ -95,7 +95,7 @@ function ParticipantRow({
             {participant.contact && ` · ${participant.contact}`}
           </p>
         </div>
-        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", state.className)}>{state.label}</span>
+        <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", state.className)}>{state.label}</span>
       </div>
       {!readOnly && (
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -224,7 +224,7 @@ export function ParticipantsPanel({ detail }: { detail: AdminJobDetail }) {
         </ul>
       )}
       {detail.job.status === "draft" && detail.adminParticipants.length > 0 && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-950">
+        <p className="mt-3 rounded-xl bg-muted p-2.5 text-xs font-medium">
           Vázlat állapotban a linkek még nem nyitják meg a munkalapot. Tedd közzé a munkát.
         </p>
       )}

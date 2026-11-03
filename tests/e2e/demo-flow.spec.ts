@@ -46,9 +46,9 @@ test("a teljes demófolyamat végigvihető", async ({ page, context }) => {
   await worker.getByRole("button", { name: "Értem" }).click();
   await worker.getByRole("button", { name: "Késem" }).click();
   await worker.getByRole("button", { name: "20 perc" }).click();
-  await expect(worker.getByTestId("delay-banner")).toContainText("20 percet késem");
-  await expect(customer.getByTestId("delay-banner")).toContainText("Szakember Ádám");
-  await expect(page.getByTestId("delay-banner")).toContainText("20 percet késem");
+  await expect(worker.getByTestId("progress-banner")).toContainText("Szakember Ádám 20 percet késik");
+  await expect(customer.getByTestId("progress-banner")).toContainText("Várható érkezés");
+  await expect(page.getByTestId("progress-banner")).toContainText("20 percet késik");
   await expect(page.getByTestId("notifications")).toContainText("Késést jeleztek");
 
   // 9. Lezárás: a nyitott és az új külső nézet is elutasít
@@ -139,9 +139,9 @@ test("szűrés, naptár, szerkesztés és oldalfrissítés", async ({ page }) =>
   await page.getByLabel("Keresés").fill("nincs ilyen munka");
   await expect(page.getByText("Nincs találat")).toBeVisible();
   await page.getByLabel("Keresés").fill("");
-  await page.getByLabel("Állapot").selectOption({ label: "Vázlat" });
+  await page.getByRole("button", { name: "Vázlat" }).click();
   await expect(page.getByTestId("job-row")).toHaveCount(1);
-  await page.getByLabel("Állapot").selectOption({ label: "Mind" });
+  await page.getByRole("button", { name: "Mind" }).click();
 
   await page.getByTestId("job-row").filter({ hasText: "Redőny javítása" }).click();
   await page.getByRole("link", { name: "Szerkesztés" }).click();
@@ -161,4 +161,120 @@ test("szűrés, naptár, szerkesztés és oldalfrissítés", async ({ page }) =>
   await expect(page.getByTestId("calendar-title")).toContainText("–");
   await page.getByRole("link", { name: /Ablakcsere/ }).locator("visible=true").first().click();
   await expect(page.getByRole("heading", { name: /Ablakcsere/ })).toBeVisible();
+});
+
+test("a szakember gombjai a munkafolyamatot követik, a munkát az admin zárja", async ({ page, context }) => {
+  await signIn(page);
+  await createJob(page, "E2E munkafolyamat");
+  await addParticipant(page, "Első", "Szakember");
+  await addParticipant(page, "Második", "Szakember");
+  const firstUrl = await issueLink(page, "Első");
+  const secondUrl = await issueLink(page, "Második");
+
+  const first = await context.newPage();
+  await first.goto(firstUrl);
+  await first.getByRole("button", { name: "Értem" }).click();
+  const tile = (name: string) => first.getByRole("button", { name, exact: true });
+
+  await expect(tile("Úton vagyok")).toHaveAttribute("data-state", "next");
+  await expect(tile("Elkészültem")).toBeDisabled();
+
+  await tile("Úton vagyok").click();
+  await expect(first.getByTestId("progress-banner")).toContainText("Első úton van");
+  await expect(tile("Megérkeztem")).toHaveAttribute("data-state", "next");
+
+  // Egyedi késés, érvénytelen és érvényes értékkel
+  await tile("Késem").click();
+  await expect(first.getByText("Mennyit késel?")).toBeVisible();
+  await first.getByLabel("Egyedi késés percben").fill("900");
+  await first.getByRole("button", { name: "Jelzem" }).click();
+  await expect(first.getByText("Legfeljebb 600 perc lehet.")).toBeVisible();
+  await first.getByLabel("Egyedi késés percben").fill("45");
+  await first.getByRole("button", { name: "Jelzem" }).click();
+  await expect(first.getByTestId("progress-banner")).toContainText("Első 45 percet késik");
+
+  await tile("Megérkeztem").click();
+  await expect(first.getByTestId("progress-banner")).toContainText("Első megérkezett");
+  await expect(tile("Késem")).toBeDisabled();
+  await tile("Elkészültem").click();
+  await expect(first.getByTestId("progress-banner")).toContainText("Első befejezte a munkáját");
+
+  // A másik szakember állapota független, a munkalap státusza nem változik
+  const second = await context.newPage();
+  await second.goto(secondUrl);
+  await second.getByRole("button", { name: "Értem" }).click();
+  await second.getByRole("button", { name: "Úton vagyok", exact: true }).click();
+  await expect(page.getByTestId("progress-banner")).toContainText("Első befejezte a munkáját");
+  await expect(page.getByTestId("progress-banner")).toContainText("Második úton van");
+  await expect(page.getByTestId("job-status")).toHaveText("Ütemezett");
+  await expect(page.getByTestId("all-finished")).toHaveCount(0);
+
+  await second.getByRole("button", { name: "Megérkeztem", exact: true }).click();
+  await second.getByRole("button", { name: "Elkészültem", exact: true }).click();
+  await expect(page.getByTestId("all-finished")).toBeVisible();
+  await expect(page.getByTestId("job-status")).toHaveText("Ütemezett");
+  await first.reload();
+  await expect(first.getByTestId("viewer")).toBeVisible();
+});
+
+test("az ügyfél a linkjén helyszíni tudnivalót adhat hozzá", async ({ page, context }) => {
+  await signIn(page);
+  await createJob(page, "E2E ügyfél tudnivaló");
+  await addParticipant(page, "Kata", "Ügyfél");
+  await addParticipant(page, "Ferenc", "Szakember");
+  const customerUrl = await issueLink(page, "Kata");
+  const workerUrl = await issueLink(page, "Ferenc");
+
+  const customer = await context.newPage();
+  await customer.goto(customerUrl);
+  await customer.getByRole("button", { name: "Értem" }).click();
+  await customer.getByRole("button", { name: "Tudnivaló hozzáadása" }).click();
+  await customer.getByRole("button", { name: "Hozzáadás" }).click();
+  await expect(customer.getByText("Írd be a tudnivalót, vagy töröld a sort.").first()).toBeVisible();
+  await customer.getByLabel("Kategória").selectOption({ label: "Kulcs" });
+  await customer.getByLabel("Tudnivaló", { exact: true }).fill("A kulcs a postaládában lesz.");
+  await customer.getByRole("button", { name: "Hozzáadás" }).click();
+  await expect(customer.getByText("Kata (Ügyfél) adta hozzá")).toBeVisible();
+
+  await expect(page.getByText("A kulcs a postaládában lesz.")).toBeVisible();
+  await expect(page.getByTestId("notifications")).toContainText("Új helyszíni tudnivaló");
+  await expect(page.getByTestId("notifications")).not.toContainText("postaládában");
+
+  const worker = await context.newPage();
+  await worker.goto(workerUrl);
+  await expect(worker.getByText("A kulcs a postaládában lesz.")).toBeVisible();
+  await expect(worker.getByRole("button", { name: "Tudnivaló hozzáadása" })).toHaveCount(0);
+});
+
+test("egyik oldal sem lóg ki vízszintesen", async ({ page, context }) => {
+  const assertNoOverflow = async (target = page) => {
+    await target.waitForLoadState("networkidle");
+    const overflow = await target.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, target.url()).toBeLessThanOrEqual(0);
+  };
+
+  await page.goto("/belepes");
+  await assertNoOverflow();
+  await signIn(page);
+  await assertNoOverflow();
+  for (const path of [
+    "/admin/munkak/uj",
+    "/admin/naptar",
+    "/admin/archivum",
+    "/admin/ertesitesek",
+    "/admin/munkak/job-a-1",
+    "/admin/munkak/job-a-1/szerkesztes",
+  ]) {
+    await page.goto(path);
+    await assertNoOverflow();
+  }
+
+  await page.goto("/admin/munkak/job-a-1");
+  const url = await issueLink(page, "Tamás");
+  const external = await context.newPage();
+  await external.goto(url);
+  await external.getByRole("button", { name: "Késem", exact: true }).click();
+  await assertNoOverflow(external);
 });

@@ -3,8 +3,9 @@ import { Clock3, KeyRound, MapPin, ParkingCircle, ShieldAlert, StickyNote, DoorO
 import { type SharedJobView } from "@/application/views";
 import { INSTRUCTION_CATEGORY_LABELS, type InstructionCategory, type JobInstruction } from "@/domain/job";
 import { ACTOR_ROLE_LABELS, type PublicParticipant } from "@/domain/participant";
-import { eventText } from "./event-text";
-import { formatDateTime, formatRange, formatTime } from "@/lib/datetime";
+import { type WorkerStage } from "@/domain/worker-progress";
+import { progressText } from "./event-text";
+import { formatRange, formatTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 export function Section({
@@ -19,9 +20,9 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-xl border bg-card p-4", className)}>
+    <section className={cn("rounded-2xl bg-card p-4 ring-1 ring-foreground/6 md:p-5", className)}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="font-display text-lg font-bold tracking-tight">{title}</h2>
         {action}
       </div>
       {children}
@@ -59,22 +60,41 @@ export function JobFacts({ view }: { view: SharedJobView }) {
   );
 }
 
-export function DelayBanner({ view }: { view: SharedJobView }) {
-  const { delay, company } = view;
-  if (!delay) return null;
+const STAGE_DOT: Record<WorkerStage, string> = {
+  idle: "bg-zinc-400",
+  on_the_way: "bg-violet-600 pulse-dot text-violet-600",
+  delayed: "bg-rose-600 pulse-dot text-rose-600",
+  arrived: "bg-emerald-600",
+  finished: "bg-primary-foreground",
+};
+
+/** A szakemberek saját állapota. Ez nem a munkalap státusza. */
+export function ProgressBanner({ view }: { view: SharedJobView }) {
+  const active = view.progress.filter((item) => item.stage !== "idle");
+  if (active.length === 0) return null;
+  const timeZone = view.company.timezone;
+
   return (
-    <div
-      data-testid="delay-banner"
-      className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
-    >
-      <Timer className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <p>
-        <strong>{delay.actorName}:</strong> {eventText(delay.data)}
-        <span className="block text-xs text-amber-900/80">
-          Jelezve: {formatDateTime(delay.createdAt, company.timezone)}. Az eredeti időpont nem változott.
-        </span>
-      </p>
-    </div>
+    <ul data-testid="progress-banner" className="space-y-1.5 rounded-2xl bg-primary p-3.5 text-primary-foreground">
+      {active.map((item) => (
+        <li key={item.participantId} className="flex items-center gap-2.5 text-sm">
+          <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", STAGE_DOT[item.stage])} />
+          <span className="min-w-0 flex-1 font-semibold">
+            {progressText(item)}
+            {item.expectedArrivalAt && (
+              <span className="block text-xs font-medium opacity-80">
+                Várható érkezés: {formatTime(item.expectedArrivalAt, timeZone)}. Az eredeti időpont nem változott.
+              </span>
+            )}
+          </span>
+          {item.since && (
+            <time className="shrink-0 text-xs font-medium opacity-70" dateTime={item.since}>
+              {formatTime(item.since, timeZone)}
+            </time>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -102,14 +122,21 @@ export function InstructionList({ instructions }: { instructions: JobInstruction
           <li
             key={item.id}
             className={cn(
-              "flex gap-2.5 rounded-lg p-2.5 text-sm",
-              safety ? "bg-rose-50 text-rose-950 ring-1 ring-rose-200 ring-inset" : "bg-muted",
+              "flex gap-3 rounded-xl p-3 text-sm",
+              safety ? "bg-rose-600 text-white" : "bg-muted",
             )}
           >
-            <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <div>
-              <p className="text-xs font-semibold">{INSTRUCTION_CATEGORY_LABELS[item.category]}</p>
-              <p className="wrap-anywhere whitespace-pre-wrap">{item.text}</p>
+            <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <div className="min-w-0">
+              <p className="text-xs font-bold tracking-wide uppercase opacity-80">
+                {INSTRUCTION_CATEGORY_LABELS[item.category]}
+              </p>
+              <p className="font-medium wrap-anywhere whitespace-pre-wrap">{item.text}</p>
+              {item.addedByRole !== "admin" && (
+                <p className="mt-0.5 text-xs opacity-75">
+                  {item.addedByName} ({ACTOR_ROLE_LABELS[item.addedByRole]}) adta hozzá
+                </p>
+              )}
             </div>
           </li>
         );
@@ -125,10 +152,10 @@ export function ParticipantChips({ participants }: { participants: PublicPartici
   return (
     <ul className="flex flex-wrap gap-2">
       {participants.map((participant) => (
-        <li key={participant.id} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm">
+        <li key={participant.id} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm font-medium">
           <Users className="size-3.5 opacity-60" aria-hidden />
           {participant.displayName}
-          <span className="text-xs text-muted-foreground">{ACTOR_ROLE_LABELS[participant.role]}</span>
+          <span className="text-xs font-normal text-muted-foreground">{ACTOR_ROLE_LABELS[participant.role]}</span>
         </li>
       ))}
     </ul>

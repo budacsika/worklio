@@ -1,9 +1,17 @@
-import { buildFeed, isSharedEvent, latestDelay, type JobEvent, type JobEventData } from "@/domain/activity";
+import { buildFeed, isSharedEvent, type JobEvent, type JobEventData } from "@/domain/activity";
 import { AppError } from "@/domain/errors";
-import { effectiveStatus, hasExpired, isTerminal, type Job } from "@/domain/job";
+import {
+  effectiveStatus,
+  hasExpired,
+  isTerminal,
+  MAX_INSTRUCTIONS_PER_JOB,
+  type Job,
+} from "@/domain/job";
 import { notificationPreview, type NotificationType } from "@/domain/notification";
 import { type ActorRole, toPublicParticipant } from "@/domain/participant";
+import { workerProgress } from "@/domain/worker-progress";
 import { type Dependencies } from "./ports";
+import { type InstructionInput } from "./schemas";
 import { type SharedJobView } from "./views";
 
 export interface Actor {
@@ -24,6 +32,7 @@ export async function recordEvent(
     id: deps.ids.next(),
     companyId: job.companyId,
     jobId: job.id,
+    participantId: actor.participantId,
     actorRole: actor.role,
     actorName: actor.name,
     createdAt: deps.clock.now().toISOString(),
@@ -101,17 +110,49 @@ export async function buildSharedView(deps: Dependencies, job: Job): Promise<Sha
   if (!company) throw new AppError("not_found", "A cég nem található.");
 
   const sharedEvents = events.filter(isSharedEvent);
+  const publicParticipants = participants.map(toPublicParticipant);
   const { createdBy: _createdBy, ...sharedJob } = job;
 
   return {
     company: { name: company.name, timezone: company.timezone },
     job: { ...sharedJob, status: effectiveStatus(job, deps.clock.now()) },
     instructions,
-    participants: participants.map(toPublicParticipant),
+    participants: publicParticipants,
     attachments,
     feed: buildFeed(comments, sharedEvents),
-    delay: latestDelay(sharedEvents),
+    progress: workerProgress(
+      publicParticipants.filter((participant) => participant.role === "worker"),
+      sharedEvents,
+    ),
   };
+}
+
+/** Új tudnivaló felvétele a munkalap létrehozása után, admin vagy ügyfél által. */
+export async function appendInstruction(
+  deps: Dependencies,
+  job: Job,
+  actor: Actor & { role: ActorRole },
+  input: InstructionInput,
+): Promise<void> {
+  const existing = await deps.instructions.listByJob(job.companyId, job.id);
+  if (existing.length >= MAX_INSTRUCTIONS_PER_JOB) {
+    throw new AppError("conflict", `Legfeljebb ${MAX_INSTRUCTIONS_PER_JOB} tudnivaló adható meg.`);
+  }
+  await deps.instructions.replaceForJob(job.companyId, job.id, [
+    ...existing,
+    {
+      id: deps.ids.next(),
+      companyId: job.companyId,
+      jobId: job.id,
+      category: input.category,
+      text: input.text,
+      addedByRole: actor.role,
+      addedByName: actor.name,
+      createdAt: deps.clock.now().toISOString(),
+    },
+  ]);
+  await recordEvent(deps, job, actor, { type: "instruction_added", category: input.category });
+  await simulateNotifications(deps, job, "instruction", actor);
 }
 
 export async function storeAttachment(

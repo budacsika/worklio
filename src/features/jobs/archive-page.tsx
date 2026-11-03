@@ -13,7 +13,7 @@ export function ArchivePage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Archívum</h1>
+      <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl">Archívum</h1>
       <p className="mt-1 mb-5 text-sm text-muted-foreground">
         A lezárt és lejárt munkalapok csak itt, csak olvasásra érhetők el. Külső link nem nyitja meg őket.
       </p>

@@ -74,8 +74,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <AdminContext.Provider value={admin}>
       <div className="flex min-h-dvh flex-1 flex-col md:flex-row">
-        <aside className="hidden w-60 shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:flex md:h-dvh">
-          <div className="mb-6 flex items-center justify-between">
+        <aside className="hidden w-64 shrink-0 flex-col rounded-3xl bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-3 md:m-3 md:mr-0 md:flex md:h-[calc(100dvh-1.5rem)]">
+          <div className="mb-8 flex items-center justify-between px-1 pt-1">
             <Brand />
             <DemoBadge />
           </div>
@@ -86,8 +86,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 href={href}
                 aria-current={isActive(pathname, href) ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-sidebar-accent",
-                  isActive(pathname, href) && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+                  "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  isActive(pathname, href)
+                    ? "bg-primary font-semibold text-primary-foreground"
+                    : "hover:bg-sidebar-accent",
                 )}
               >
                 <Icon className="size-4" aria-hidden />
@@ -130,13 +132,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </Button>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-8 md:pb-8">
+        <main className="min-w-0 flex-1 p-4 pb-28 md:p-8 lg:p-10">
           <div className="mx-auto max-w-6xl">{children}</div>
         </main>
 
         <nav
           aria-label="Fő navigáció mobilon"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-4 gap-1 rounded-2xl bg-sidebar p-1.5 text-sidebar-foreground shadow-[0_12px_32px_-12px_rgb(0_0_0/0.5)] md:hidden"
         >
           {NAVIGATION.map(({ href, label, icon: Icon }) => (
             <Link
@@ -144,8 +146,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
               href={href}
               aria-current={isActive(pathname, href) ? "page" : undefined}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem] text-muted-foreground",
-                isActive(pathname, href) && "font-medium text-primary",
+                "flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.7rem] font-medium",
+                isActive(pathname, href) && "bg-primary font-semibold text-primary-foreground",
               )}
             >
               <Icon className="size-5" aria-hidden />

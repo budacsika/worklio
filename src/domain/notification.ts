@@ -3,6 +3,8 @@ export const NOTIFICATION_TYPES = [
   "comment",
   "attachment",
   "delay",
+  "progress",
+  "instruction",
   "status",
 ] as const;
 
@@ -33,6 +35,10 @@ export function notificationPreview(type: NotificationType, jobTitle: string): s
       return `Új csatolmány került a(z) „${jobTitle}” munkalapra.`;
     case "delay":
       return `Késést jeleztek a(z) „${jobTitle}” munkánál.`;
+    case "progress":
+      return `Új jelzés érkezett a(z) „${jobTitle}” munkáról.`;
+    case "instruction":
+      return `Új helyszíni tudnivaló került a(z) „${jobTitle}” munkalapra.`;
     case "status":
       return `Megváltozott a(z) „${jobTitle}” munka állapota.`;
   }

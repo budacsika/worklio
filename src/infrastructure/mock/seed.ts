@@ -1,5 +1,5 @@
 import { addDays, setHours, setMinutes, startOfDay } from "date-fns";
-import { type Attachment, type Comment, type JobEvent } from "@/domain/activity";
+import { type Attachment, type Comment, type JobEvent, type WorkerSignalData } from "@/domain/activity";
 import { type Job, type JobInstruction, type JobStatus } from "@/domain/job";
 import { type JobParticipant } from "@/domain/participant";
 import { type MockTables } from "./mock-db";
@@ -21,10 +21,11 @@ interface SeedJob {
   status: JobStatus;
   /** Napokban a mostani időhöz képest. */
   expiresInDays?: number;
-  instructions?: Array<Pick<JobInstruction, "category" | "text">>;
+  instructions?: Array<Pick<JobInstruction, "category" | "text"> & { addedBy?: string }>;
   participants?: Array<Pick<JobParticipant, "displayName" | "role" | "contact">>;
   comments?: Array<{ author: string; role: Comment["authorRole"]; body: string; hoursAgo: number }>;
   attachment?: string;
+  signals?: Array<{ worker: string; hoursAgo: number; data: WorkerSignalData }>;
 }
 
 const SEED_JOBS: SeedJob[] = [
@@ -41,7 +42,7 @@ const SEED_JOBS: SeedJob[] = [
     instructions: [
       { category: "access", text: "A kapucsengőn a 12-es gombot nyomd meg." },
       { category: "safety", text: "A lépcsőház festés alatt áll, a korlát nedves lehet." },
-      { category: "parking", text: "Parkolni az udvarban, a kapu melletti helyen lehet." },
+      { category: "parking", text: "Parkolni az udvarban, a kapu melletti helyen lehet.", addedBy: "Réka" },
     ],
     participants: [
       { displayName: "Réka", role: "customer", contact: "reka@example.com" },
@@ -53,6 +54,11 @@ const SEED_JOBS: SeedJob[] = [
       { author: "Demó Admin", role: "admin", body: "Köszönjük, a csapat 9 körül érkezik.", hoursAgo: 19 },
     ],
     attachment: "felmeresi-lap.pdf",
+    signals: [
+      { worker: "K. Gábor", hoursAgo: 2, data: { type: "on_the_way" } },
+      { worker: "K. Gábor", hoursAgo: 1, data: { type: "arrived" } },
+      { worker: "Tamás", hoursAgo: 0.5, data: { type: "on_the_way" } },
+    ],
   },
   {
     id: "job-a-2",
@@ -221,12 +227,21 @@ export function createSeedTables(now: Date): MockTables {
     };
     tables.jobs.push(job);
 
-    seed.instructions?.forEach((item, index) => {
-      tables.instructions.push({ ...base, ...item, id: `${seed.id}-instruction-${index}` });
-    });
-
     seed.participants?.forEach((item, index) => {
       tables.participants.push({ ...base, ...item, id: `${seed.id}-participant-${index}`, createdAt });
+    });
+
+    const adminName = seed.companyId === COMPANY_A ? "Demó Admin" : "Minta Admin";
+
+    seed.instructions?.forEach(({ addedBy, ...item }, index) => {
+      tables.instructions.push({
+        ...base,
+        ...item,
+        id: `${seed.id}-instruction-${index}`,
+        addedByRole: addedBy ? "customer" : "admin",
+        addedByName: addedBy ?? adminName,
+        createdAt,
+      });
     });
 
     seed.comments?.forEach((item, index) => {
@@ -264,12 +279,28 @@ export function createSeedTables(now: Date): MockTables {
     const created: JobEvent = {
       ...base,
       id: `${seed.id}-event-created`,
+      participantId: null,
       actorRole: "admin",
-      actorName: "Demó Admin",
+      actorName: adminName,
       createdAt,
       data: { type: "job_created" },
     };
     tables.events.push(created);
+
+    seed.signals?.forEach((signal, index) => {
+      const participant = tables.participants.find(
+        (candidate) => candidate.jobId === seed.id && candidate.displayName === signal.worker,
+      );
+      tables.events.push({
+        ...base,
+        id: `${seed.id}-signal-${index}`,
+        participantId: participant?.id ?? null,
+        actorRole: "worker",
+        actorName: signal.worker,
+        createdAt: new Date(now.getTime() - signal.hoursAgo * 3_600_000).toISOString(),
+        data: signal.data,
+      });
+    });
   }
 
   return tables;

@@ -1,5 +1,5 @@
+import { type InstructionCategory, type JobStatus } from "./job";
 import { type ActorRole } from "./participant";
-import { type JobStatus } from "./job";
 
 export interface Comment {
   id: string;
@@ -35,31 +35,29 @@ export interface Attachment {
   createdAt: string;
 }
 
-export const QUICK_STATUS_KINDS = ["on_the_way", "arrived", "delayed", "finished"] as const;
+/** A munkát végző résztvevő saját előrehaladási jelzései. A munkalap státuszát nem változtatják. */
+export const WORKER_SIGNALS = ["on_the_way", "arrived", "delayed", "finished"] as const;
 
-export type QuickStatusKind = (typeof QUICK_STATUS_KINDS)[number];
+export type WorkerSignal = (typeof WORKER_SIGNALS)[number];
 
 export const DELAY_OPTIONS_MINUTES = [10, 20, 30, 60] as const;
 
-export function quickStatusText(kind: QuickStatusKind, delayMinutes: number | null): string {
-  switch (kind) {
-    case "on_the_way":
-      return "Úton vagyok";
-    case "arrived":
-      return "Megérkeztem";
-    case "delayed":
-      return `${delayMinutes ?? 0} percet késem`;
-    case "finished":
-      return "Elkészültem a munkával";
-  }
-}
+export const MAX_DELAY_MINUTES = 600;
+
+export type WorkerSignalData =
+  | { type: "on_the_way" }
+  | { type: "arrived" }
+  | { type: "delayed"; delayMinutes: number; expectedArrivalAt: string | null }
+  | { type: "finished" };
 
 export type JobEventData =
   | { type: "job_created" }
   | { type: "job_updated" }
   | { type: "status_changed"; from: JobStatus; to: JobStatus }
-  | { type: "quick_status"; kind: QuickStatusKind; delayMinutes: number | null }
+  | WorkerSignalData
   | { type: "attachment_added"; fileName: string }
+  /** A tudnivaló szövege szándékosan nincs az eseményben, az csak a munkalapon látszik. */
+  | { type: "instruction_added"; category: InstructionCategory }
   | { type: "participant_added"; displayName: string }
   | { type: "participant_removed"; displayName: string }
   | { type: "link_issued"; displayName: string }
@@ -69,11 +67,17 @@ export type JobEvent = {
   id: string;
   companyId: string;
   jobId: string;
+  /** A munkalap résztvevője, ha az esemény tőle származik. */
+  participantId: string | null;
   actorRole: ActorRole | "system";
   actorName: string;
   createdAt: string;
   data: JobEventData;
 };
+
+export function isWorkerSignal(data: JobEventData): data is WorkerSignalData {
+  return (WORKER_SIGNALS as readonly string[]).includes(data.type);
+}
 
 /** A linkkezelés adminisztrációs biztonsági adat, a közös munkalapon nem jelenik meg. */
 const ADMIN_ONLY_EVENTS: ReadonlySet<JobEventData["type"]> = new Set(["link_issued", "link_revoked"]);
@@ -102,19 +106,4 @@ export function buildFeed(comments: readonly Comment[], events: readonly JobEven
     })),
   ];
   return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
-
-/** A legutóbbi késésjelzés. A késés üzenet, az eredeti időpontot nem írja át. */
-export function latestDelay(events: readonly JobEvent[]): JobEvent | null {
-  let latest: JobEvent | null = null;
-  for (const event of events) {
-    if (event.data.type !== "quick_status") continue;
-    if (event.data.kind === "delayed" && (!latest || event.createdAt >= latest.createdAt)) {
-      latest = event;
-    }
-    if (event.data.kind === "arrived" && latest && event.createdAt >= latest.createdAt) {
-      latest = null;
-    }
-  }
-  return latest;
 }

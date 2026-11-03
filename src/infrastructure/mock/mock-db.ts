@@ -24,7 +24,7 @@ export interface StringStorage {
   removeItem(key: string): void;
 }
 
-export const DB_KEY = "worklio.demo.db.v1";
+export const DB_KEY = "worklio.demo.db.v2";
 
 /** Minden művelet friss állapotot olvas, így több böngészőfül is ugyanazt látja. */
 export class MockDb {
