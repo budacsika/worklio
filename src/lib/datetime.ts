@@ -70,7 +70,7 @@ export function fromLocalInput(value: string, timeZone: string): string | null {
 export function formatDayBlock(iso: string, timeZone: string): { day: string; month: string; weekday: string } {
   return {
     day: format(iso, timeZone, { day: "2-digit" }).replace(".", ""),
-    month: format(iso, timeZone, { month: "short" }).replace(".", ""),
-    weekday: format(iso, timeZone, { weekday: "short" }),
+    month: format(iso, timeZone, { month: "short" }).replace(".", "").concat("."),
+    weekday: format(iso, timeZone, { weekday: "short" }).toLocaleLowerCase("hu"),
   };
 }

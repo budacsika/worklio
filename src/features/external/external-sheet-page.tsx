@@ -2,21 +2,20 @@
 
 import { type ExternalSheetView } from "@/application/views";
 import { ErrorState, LoadingState } from "@/components/feedback";
-import { Brand, DemoBadge } from "@/components/layout/brand";
 import { AccessDeniedError } from "@/domain/errors";
-import { ACTOR_ROLE_LABELS } from "@/domain/participant";
 import { AttachmentList } from "@/features/job-sheet/attachments";
 import { CommentComposer } from "@/features/job-sheet/comment-composer";
 import { Feed } from "@/features/job-sheet/feed";
 import { eventText } from "@/features/job-sheet/event-text";
 import { InstructionComposer } from "@/features/job-sheet/instruction-composer";
 import { InstructionList } from "@/features/job-sheet/instruction-list";
-import { JobFacts, ParticipantChips, ProgressBanner, Section } from "@/features/job-sheet/job-sections";
+import { JobFacts, ParticipantChips, ProgressList, Section } from "@/features/job-sheet/job-sections";
 import { errorMessage } from "@/features/shared/run-action";
 import { StatusBadge } from "@/features/shared/status-badge";
 import { useApiQuery } from "@/features/shared/use-api-query";
 import { getApi } from "@/lib/api";
 import { AccessDeniedScreen } from "./access-denied-screen";
+import { LiveHero } from "./live-hero";
 import { QuickStatusBar } from "./quick-status-bar";
 import { TransparencyNotice } from "./transparency-notice";
 
@@ -29,28 +28,24 @@ function Sheet({ token, view }: { token: string; view: ExternalSheetView }) {
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-background">
-      <header className="rounded-b-[2rem] bg-sidebar px-4 pt-4 pb-6 text-sidebar-foreground">
-        <div className="mx-auto max-w-xl">
-          <div className="mb-6 flex items-center justify-between gap-2">
-            <Brand className="text-lg" />
-            <DemoBadge />
-          </div>
-          <p className="mb-1 text-sm font-medium text-primary">{company.name}</p>
-          <h1 className="mb-4 font-display text-3xl leading-[1.05] font-extrabold tracking-tight wrap-anywhere">
-            {job.title}
-          </h1>
-          <JobFacts view={view} />
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+      <LiveHero view={view} />
+
+      <main className="mx-auto -mt-6 w-full max-w-xl flex-1 space-y-3 rounded-t-3xl bg-background p-3 pt-4">
+        <div className="space-y-2 px-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[0.8rem] text-muted-foreground">{company.name}</p>
             <StatusBadge status={job.status} />
-            <span className="text-xs opacity-80" data-testid="viewer">
-              {me.displayName} ({ACTOR_ROLE_LABELS[me.role]}) nézete
-            </span>
+          </div>
+          <h1 className="text-lg leading-snug font-semibold wrap-anywhere">{job.title}</h1>
+          <div className="text-muted-foreground">
+            <JobFacts view={view} />
           </div>
         </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-xl flex-1 space-y-3 p-3">
-        <ProgressBanner view={view} />
+        {view.progress.some((item) => item.stage !== "idle") && (
+          <div className="rounded-2xl border bg-card p-3.5">
+            <ProgressList progress={view.progress} timeZone={company.timezone} />
+          </div>
+        )}
         <TransparencyNotice participantId={me.id} />
         {me.role === "worker" && (
           <Section title="Gyors jelzés">
@@ -104,7 +99,7 @@ function Sheet({ token, view }: { token: string; view: ExternalSheetView }) {
       </main>
 
       <footer className="sticky bottom-0 z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto max-w-xl rounded-2xl bg-card p-2.5 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] ring-1 ring-foreground/8">
+        <div className="mx-auto max-w-xl rounded-2xl border bg-card p-2.5 shadow-[0_8px_24px_-12px_rgb(18_48_92/0.35)]">
           <CommentComposer
             onSend={(body) => api.addComment(token, body)}
             onAttach={(file) => api.addAttachment(token, file)}

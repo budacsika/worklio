@@ -6,7 +6,10 @@ import {
   allowedSignals,
   allWorkersFinished,
   expectedArrivalAfterDelay,
+  mostRelevantProgress,
   nextSignal,
+  progressSummary,
+  stepOf,
   workerProgress,
 } from "@/domain/worker-progress";
 
@@ -119,6 +122,19 @@ describe("szakember-haladás", () => {
     expect(expectedArrivalAfterDelay(job, 20, now)).toBe("2026-11-10T13:20:00.000Z");
     const late = { plannedStart: "2026-11-10T09:00:00.000Z", arrivalWindowStart: null };
     expect(expectedArrivalAfterDelay(late, 20, now)).toBe("2026-11-10T12:20:00.000Z");
+  });
+
+  it("a lista összegzése és a legfontosabb szakember a jelzésekből adódik", () => {
+    const progress = workerProgress(workers, [
+      signal("w1", "2026-11-10T08:00:00.000Z", { type: "arrived" }),
+      signal("w2", "2026-11-10T08:10:00.000Z", { type: "delayed", delayMinutes: 20, expectedArrivalAt: null }),
+    ]);
+    expect(progressSummary(progress)).toBe("1 helyszínen, 1 késik");
+    expect(mostRelevantProgress(progress)?.displayName).toBe("Tamás");
+    expect(progressSummary(workerProgress(workers, []))).toBeNull();
+    expect(mostRelevantProgress(workerProgress(workers, []))).toBeNull();
+    expect(stepOf("delayed")).toBe(1);
+    expect(stepOf("finished")).toBe(3);
   });
 
   it("a várakozó jelzés nem része a közös tartalomnak", () => {

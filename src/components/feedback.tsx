@@ -23,9 +23,9 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl bg-card px-6 py-12 text-center ring-1 ring-foreground/6">
+    <div className="flex flex-col items-center gap-2 rounded-2xl border bg-card px-6 py-12 text-center">
       <Icon className="size-7 text-muted-foreground" aria-hidden />
-      <p className="font-display text-lg font-bold">{title}</p>
+      <p className="text-base font-semibold">{title}</p>
       {children && <div className="max-w-md text-sm text-muted-foreground">{children}</div>}
     </div>
   );

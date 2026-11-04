@@ -30,6 +30,7 @@ export interface ExternalSheetView extends SharedJobView {
   me: PublicParticipant;
   /** A saját állapot a várakozó jelzéssel együtt, a gombokhoz. */
   ownStage: WorkerStage;
+  ownProgress: WorkerProgress;
   pendingSignal: PendingSignal | null;
 }
 
@@ -46,6 +47,7 @@ export interface AdminJobDetail extends SharedJobView {
 
 export interface JobListItem extends Job {
   participantCount: number;
+  progress: WorkerProgress[];
 }
 
 export interface JobListFilter {

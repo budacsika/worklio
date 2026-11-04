@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { type WorkerSignalInput } from "@/application/schemas";
+import { type ExternalSheetView } from "@/application/views";
 import { COMPANY_A, createJobWithLinks, createTestApi, jobInput } from "./helpers";
 
 const pdf = () => new File(["%PDF-1.4"], "terv.pdf", { type: "application/pdf" });
@@ -32,8 +33,10 @@ describe("külső hozzáférés", () => {
     await api.admin.addComment(jobId, "Admin üzenete");
     await api.external.addAttachment(workerToken, pdf());
 
-    const { me: _customer, ...customerView } = await api.external.openSheet(customerToken);
-    const { me: _worker, ...workerView } = await api.external.openSheet(workerToken);
+    // A néző saját adatai (ki ő, a saját gombjainak állapota) nem részei a közös tartalomnak.
+    const shared = ({ me, ownStage, ownProgress, pendingSignal, ...view }: ExternalSheetView) => view;
+    const customerView = shared(await api.external.openSheet(customerToken));
+    const workerView = shared(await api.external.openSheet(workerToken));
     const admin = await api.admin.getJob(jobId);
 
     expect(customerView).toEqual(workerView);

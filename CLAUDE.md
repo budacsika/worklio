@@ -208,7 +208,7 @@ Megvalósítandó adatvédelmi alapok:
 - Billentyűzetes használhatóság, címkézett mezők, megfelelő kontraszt és érthető hibák.
 - Az admin- és résztvevői nézet legyen egyértelműen megkülönböztethető, a vizuális rendszer maradjon egységes.
 - A dizájn változhat anélkül, hogy az üzleti szabályokat vagy adattárakat újra kellene írni.
-- Vizuális nyelv: tintafekete és lime kontraszt, Bricolage Grotesque címsorok, Geist szövegtörzs. A lime szöveg csak sötét háttéren használható, a tokenek az `src/app/globals.css` fájlban vannak.
+- Vizuális nyelv: „Kék élő állapot”. Fehér felület, mélykék és kék színek, Inter betű, visszafogott súlyok. A Google- vagy Microsoft-szintű nyugalom a cél, nem a látványos technológiai külső. Az állapotszínek jelentése állandó: kék a munka, zöld a kész, narancs a késés és figyelmeztetés, piros a biztonság és lezárás. A tokenek az `src/app/globals.css` fájlban vannak, a jóváhagyott tervek a design vásznon.
 - A PWA statikus alkalmazásvázat gyorsítótárazhat; munkalapadatot, személyes adatot és privát fájlt alapból ne tároljon offline.
 - Kijelentkezéskor és hozzáférésvesztéskor töröld a kapcsolódó kliensállapotot. Az offline szerkesztés és szinkronizálás külön későbbi feladat.
 

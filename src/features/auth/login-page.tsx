@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Brand, DemoBadge } from "@/components/layout/brand";
 import { ErrorState, LoadingState } from "@/components/feedback";
 import { errorMessage, runAction } from "@/features/shared/run-action";
@@ -18,28 +18,25 @@ export function LoginPage() {
   }
 
   return (
-    <main className="grid flex-1 bg-sidebar text-sidebar-foreground lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-      <section className="flex flex-col justify-between gap-10 p-6 sm:p-10 lg:p-14">
-        <div className="flex items-center gap-3">
-          <Brand />
+    <main className="grid flex-1 lg:grid-cols-2">
+      <section className="flex flex-col justify-between gap-10 bg-sidebar p-6 text-sidebar-foreground sm:p-10 lg:p-12">
+        <span className="flex items-center gap-2">
+          <Brand className="text-xl" />
           <DemoBadge />
+        </span>
+        <div className="max-w-lg space-y-3">
+          <p className="text-3xl leading-tight font-semibold tracking-tight sm:text-[2.75rem]">
+            Minden munka, egy közös munkalapon.
+          </p>
+          <p className="opacity-85 sm:text-lg">A cég, a szakember és az ügyfél ugyanazt látja, valós időben.</p>
         </div>
-        <p className="font-display text-5xl leading-[0.98] font-extrabold tracking-tight sm:text-7xl xl:text-8xl">
-          Egy munka.
-          <br />
-          Egy közös
-          <br />
-          <span className="text-primary">munkalap.</span>
-        </p>
-        <p className="hidden max-w-md opacity-70 lg:block">
-          Cég, szakember és ügyfél ugyanazt látja: időpontot, tudnivalókat, üzeneteket és dokumentumokat.
-        </p>
+        <span className="hidden lg:block" />
       </section>
 
-      <section className="flex items-center rounded-t-[2rem] bg-background p-6 text-foreground sm:p-10 lg:rounded-t-none lg:rounded-l-[2.5rem] lg:p-14">
-        <div className="mx-auto w-full max-w-md">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-4xl">Bejelentkezés</h1>
-          <p className="mt-2 mb-6 text-sm text-muted-foreground">
+      <section className="flex items-center justify-center p-6 sm:p-10 lg:p-12">
+        <div className="w-full max-w-md">
+          <h1 className="text-[1.75rem] font-semibold">Bejelentkezés</h1>
+          <p className="mt-1 mb-5 text-sm text-muted-foreground">
             Ez bemutató: nincs jelszó, válassz egy fiktív céget. Az adatok csak ebben a böngészőben tárolódnak.
           </p>
 
@@ -52,13 +49,13 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => void signIn(company.id)}
-                    className="group flex min-h-18 w-full items-center gap-3 rounded-2xl bg-card p-4 text-left ring-1 ring-foreground/8 transition outline-none hover:bg-primary hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="flex min-h-17 w-full items-center gap-3 rounded-2xl border bg-card p-4 text-left transition outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <span className="flex-1">
-                      <span className="block font-display text-lg font-bold">{company.name}</span>
-                      <span className="block text-xs opacity-70">Fiktív cég, demó adminisztrátor</span>
+                      <span className="block font-semibold">{company.name}</span>
+                      <span className="block text-[0.8rem] text-muted-foreground">Fiktív cég, demó adminisztrátor</span>
                     </span>
-                    <ArrowRight className="transition group-hover:translate-x-1" aria-hidden />
+                    <ChevronRight className="size-5" aria-hidden />
                   </button>
                 </li>
               ))}

@@ -34,7 +34,7 @@ export function TransparencyNotice({ participantId }: { participantId: string })
   if (!visible) return null;
 
   return (
-    <div className="rounded-2xl bg-card p-4 text-sm ring-1 ring-foreground/6" data-testid="transparency-notice">
+    <div className="rounded-2xl border bg-card p-4 text-sm" data-testid="transparency-notice">
       <p className="flex gap-2">
         <Eye className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>

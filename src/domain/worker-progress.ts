@@ -93,3 +93,39 @@ export function expectedArrivalAfterDelay(
 export function allWorkersFinished(progress: readonly WorkerProgress[]): boolean {
   return progress.length > 0 && progress.every((item) => item.stage === "finished");
 }
+
+const STAGE_STEP: Record<WorkerStage, number> = {
+  idle: 0,
+  on_the_way: 1,
+  delayed: 1,
+  arrived: 2,
+  finished: 3,
+};
+
+/** Hány lépés teljesült az Úton, Megérkezett, Kész folyamatból. */
+export function stepOf(stage: WorkerStage): number {
+  return STAGE_STEP[stage];
+}
+
+/** A figyelem szempontjából legfontosabb szakember: aki késik, aztán aki úton van. */
+export function mostRelevantProgress(progress: readonly WorkerProgress[]): WorkerProgress | null {
+  const order: WorkerStage[] = ["delayed", "on_the_way", "arrived", "finished"];
+  for (const stage of order) {
+    const match = progress.find((item) => item.stage === stage);
+    if (match) return match;
+  }
+  return null;
+}
+
+/** Rövid összegzés a listához, például „1 helyszínen, 1 késik”. */
+export function progressSummary(progress: readonly WorkerProgress[]): string | null {
+  const count = (stage: WorkerStage) => progress.filter((item) => item.stage === stage).length;
+  const parts = [
+    [count("arrived"), "helyszínen"],
+    [count("on_the_way"), "úton"],
+    [count("delayed"), "késik"],
+    [count("finished"), "végzett"],
+  ] as const;
+  const text = parts.filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`);
+  return text.length > 0 ? text.join(", ") : null;
+}

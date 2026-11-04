@@ -140,9 +140,10 @@ test("szűrés, naptár, szerkesztés és oldalfrissítés", async ({ page }) =>
   await page.getByLabel("Keresés").fill("nincs ilyen munka");
   await expect(page.getByText("Nincs találat")).toBeVisible();
   await page.getByLabel("Keresés").fill("");
-  await page.getByRole("button", { name: "Vázlat" }).click();
+  await page.getByTestId("job-stats").getByRole("button", { name: /Vázlat/ }).click();
   await expect(page.getByTestId("job-row")).toHaveCount(1);
-  await page.getByRole("button", { name: "Mind" }).click();
+  await page.getByTestId("job-stats").getByRole("button", { name: /Vázlat/ }).click();
+  await expect(page.locator("#job-status")).toHaveValue("");
 
   await page.getByTestId("job-row").filter({ hasText: "Redőny javítása" }).click();
   await page.getByRole("link", { name: "Szerkesztés" }).click();
@@ -350,6 +351,49 @@ test("a lista alapból a következő 30 napot mutatja, a lemaradt munkákat kül
   await expect(page.getByLabel("Ettől")).toHaveValue("");
   await expect(page.getByTestId("attention-jobs")).toHaveCount(0);
   await expect(page.getByTestId("job-row").filter({ hasText: "Szúnyogháló felszerelése" })).toHaveCount(1);
+});
+
+test("a státuszgombok a darabszámukat mutatják és szűrnek", async ({ page }) => {
+  await signIn(page);
+  const stats = page.getByTestId("job-stats");
+
+  await expect(stats.getByRole("button", { name: /Ütemezett/ })).toContainText("2");
+  await stats.getByRole("button", { name: /Ütemezett/ }).click();
+  await expect(stats.getByRole("button", { name: /Ütemezett/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("job-row")).toHaveCount(2);
+
+  await stats.getByRole("button", { name: /Folyamatban/ }).click();
+  await expect(page.getByTestId("job-row")).toHaveCount(1);
+  await expect(page.getByTestId("job-row")).toContainText("Ablakcsere");
+
+  await stats.getByRole("button", { name: /Mai munka/ }).click();
+  await expect(page.getByLabel("Ettől")).toHaveValue(await page.getByLabel("Eddig").inputValue());
+  await expect(page.getByTestId("job-row").filter({ hasText: "Ablakcsere" })).toHaveCount(1);
+
+  await expect(page.getByTestId("live-job")).toContainText("K. Gábor megérkezett");
+  await expect(page.getByTestId("live-job")).toContainText("Tamás úton van");
+});
+
+test("a mobil állapotblokk a szakember és az ügyfél szemszögét mutatja", async ({ page, context }) => {
+  await signIn(page);
+  await createJob(page, "E2E állapotblokk");
+  await addParticipant(page, "Ügyfél Ida", "Ügyfél");
+  await addParticipant(page, "Szakember Ede", "Szakember");
+  const customerUrl = await issueLink(page, "Ügyfél Ida");
+  const workerUrl = await issueLink(page, "Szakember Ede");
+
+  const worker = await context.newPage();
+  await worker.goto(workerUrl);
+  await expect(worker.getByTestId("live-title")).toContainText("Tervezett érkezés: 08:00");
+  await worker.getByRole("button", { name: "Késem", exact: true }).click();
+  await worker.getByRole("button", { name: "20 perc" }).click();
+  await expect(worker.getByTestId("live-title")).toHaveText("Várható érkezés: 08:20");
+  await expect(worker.getByText("Még visszavonhatod")).toBeVisible();
+  await confirmSignal(worker);
+
+  const customer = await context.newPage();
+  await customer.goto(customerUrl);
+  await expect(customer.getByTestId("live-title")).toHaveText("Szakember Ede 08:20-kor érkezik");
 });
 
 test("egyik oldal sem lóg ki vízszintesen", async ({ page, context }) => {

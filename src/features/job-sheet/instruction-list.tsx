@@ -65,11 +65,11 @@ export function InstructionList({
         return (
           <li
             key={item.id}
-            className={cn("flex gap-3 rounded-xl p-3 text-sm", safety ? "bg-rose-600 text-white" : "bg-muted")}
+            className={cn("flex gap-3 rounded-xl p-3 text-sm", safety ? "bg-destructive text-white" : "bg-muted")}
           >
             <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold tracking-wide uppercase opacity-80">
+              <p className="text-xs font-semibold opacity-85">
                 {INSTRUCTION_CATEGORY_LABELS[item.category]}
               </p>
               <p className="font-medium wrap-anywhere whitespace-pre-wrap">{item.text}</p>

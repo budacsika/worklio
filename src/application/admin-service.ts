@@ -1,4 +1,5 @@
 import { linkStateOf } from "@/domain/access";
+import { isSharedEvent } from "@/domain/activity";
 import { type AdminSession } from "@/domain/company";
 import { AppError } from "@/domain/errors";
 import {
@@ -12,6 +13,8 @@ import {
   type JobStatus,
 } from "@/domain/job";
 import { notificationPreview, type Notification } from "@/domain/notification";
+import { toPublicParticipant } from "@/domain/participant";
+import { workerProgress } from "@/domain/worker-progress";
 import {
   appendInstruction,
   buildSharedView,
@@ -175,10 +178,18 @@ export function createAdminService(deps: Dependencies): AdminService {
       });
 
       const items = await Promise.all(
-        matching.map(async (job) => ({
-          ...job,
-          participantCount: (await deps.participants.listByJob(job.companyId, job.id)).length,
-        })),
+        matching.map(async (job) => {
+          const [participants, events] = await Promise.all([
+            deps.participants.listByJob(job.companyId, job.id),
+            deps.events.listByJob(job.companyId, job.id),
+          ]);
+          const workers = participants.filter((item) => item.role === "worker").map(toPublicParticipant);
+          return {
+            ...job,
+            participantCount: participants.length,
+            progress: workerProgress(workers, events.filter(isSharedEvent)),
+          };
+        }),
       );
       return items.sort((a, b) => a.plannedStart.localeCompare(b.plannedStart));
     },

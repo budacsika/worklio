@@ -20,7 +20,7 @@ describe("CommentComposer", () => {
   it("üres üzenetnél a küldés le van tiltva, és látszik a közös láthatóság", () => {
     render(<CommentComposer onSend={vi.fn()} onAttach={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Küldés" })).toBeDisabled();
-    expect(screen.getByText(/minden résztvevője látja/)).toBeInTheDocument();
+    expect(screen.getByText(/mindenki látja/)).toBeInTheDocument();
   });
 
   it("sikertelen küldésnél megtartja a beírt szöveget", async () => {

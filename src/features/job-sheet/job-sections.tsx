@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { Clock3, MapPin, Timer, Users } from "lucide-react";
 import { type SharedJobView } from "@/application/views";
 import { ACTOR_ROLE_LABELS, type PublicParticipant } from "@/domain/participant";
-import { type WorkerStage } from "@/domain/worker-progress";
+import { type WorkerProgress, type WorkerStage } from "@/domain/worker-progress";
 import { progressText } from "./event-text";
 import { formatRange, formatTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
@@ -19,9 +19,9 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl bg-card p-4 ring-1 ring-foreground/6 md:p-5", className)}>
+    <section className={cn("rounded-2xl border bg-card p-4", className)}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-bold tracking-tight">{title}</h2>
+        <h2 className="text-base font-semibold">{title}</h2>
         {action}
       </div>
       {children}
@@ -61,33 +61,54 @@ export function JobFacts({ view }: { view: SharedJobView }) {
 
 const STAGE_DOT: Record<WorkerStage, string> = {
   idle: "bg-zinc-400",
-  on_the_way: "bg-violet-600 pulse-dot text-violet-600",
-  delayed: "bg-rose-600 pulse-dot text-rose-600",
-  arrived: "bg-emerald-600",
-  finished: "bg-primary-foreground",
+  on_the_way: "bg-primary",
+  delayed: "bg-warning",
+  arrived: "bg-success",
+  finished: "bg-success",
+};
+
+const STAGE_DOT_ON_DARK: Record<WorkerStage, string> = {
+  idle: "bg-zinc-400",
+  on_the_way: "bg-[#7fb0f5]",
+  delayed: "bg-[#f2b66d]",
+  arrived: "bg-[#7fd1ae]",
+  finished: "bg-[#7fd1ae]",
 };
 
 /** A szakemberek saját állapota. Ez nem a munkalap státusza. */
-export function ProgressBanner({ view }: { view: SharedJobView }) {
-  const active = view.progress.filter((item) => item.stage !== "idle");
+export function ProgressList({
+  progress,
+  timeZone,
+  onDark,
+}: {
+  progress: WorkerProgress[];
+  timeZone: string;
+  onDark?: boolean;
+}) {
+  const active = progress.filter((item) => item.stage !== "idle");
   if (active.length === 0) return null;
-  const timeZone = view.company.timezone;
 
   return (
-    <ul data-testid="progress-banner" className="space-y-1.5 rounded-2xl bg-primary p-3.5 text-primary-foreground">
+    <ul data-testid="progress-banner" className="space-y-2">
       {active.map((item) => (
-        <li key={item.participantId} className="flex items-center gap-2.5 text-sm">
-          <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", STAGE_DOT[item.stage])} />
+        <li key={item.participantId} className="flex items-start gap-2.5 text-sm">
+          <span
+            aria-hidden
+            className={cn(
+              "mt-1.5 size-2.5 shrink-0 rounded-full",
+              (onDark ? STAGE_DOT_ON_DARK : STAGE_DOT)[item.stage],
+            )}
+          />
           <span className="min-w-0 flex-1 font-semibold">
             {progressText(item)}
             {item.expectedArrivalAt && (
-              <span className="block text-xs font-medium opacity-80">
-                Várható érkezés: {formatTime(item.expectedArrivalAt, timeZone)}. Az eredeti időpont nem változott.
+              <span className="block text-xs font-normal opacity-80">
+                Várható érkezés: {formatTime(item.expectedArrivalAt, timeZone)}
               </span>
             )}
           </span>
           {item.since && (
-            <time className="shrink-0 text-xs font-medium opacity-70" dateTime={item.since}>
+            <time className="shrink-0 text-xs font-normal opacity-75" dateTime={item.since}>
               {formatTime(item.since, timeZone)}
             </time>
           )}

@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
 
 const LINK_STATE: Record<LinkState, { label: string; className: string }> = {
   none: { label: "Nincs link", className: "bg-muted text-muted-foreground" },
-  active: { label: "Aktív link", className: "bg-primary text-primary-foreground" },
-  revoked: { label: "Visszavonva", className: "bg-rose-200 text-rose-900" },
+  active: { label: "Aktív link", className: "bg-secondary text-secondary-foreground" },
+  revoked: { label: "Visszavonva", className: "bg-rose-100 text-rose-900" },
 };
 
 function LinkDialog({ issued, onClose }: { issued: { url: string; name: string } | null; onClose: () => void }) {

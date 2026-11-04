@@ -108,6 +108,7 @@ export function createExternalService(deps: Dependencies): ExternalService {
         ...shared,
         me,
         ownStage: own.stage,
+        ownProgress: own,
         pendingSignal:
           pending?.pendingUntil && isWorkerSignal(pending.data)
             ? {

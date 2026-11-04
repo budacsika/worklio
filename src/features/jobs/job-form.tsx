@@ -127,8 +127,8 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="max-w-3xl space-y-5">
-      <section className="min-w-0 space-y-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/6">
-        <h2 className="font-display text-lg font-bold tracking-tight">Alapadatok</h2>
+      <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-5">
+        <h2 className="text-base font-semibold">Alapadatok</h2>
         <Field id="title" label="Munka címe" required error={errors.title}>
           <Input id="title" value={values.title} onChange={(event) => update("title", event.target.value)} className="h-10" aria-invalid={!!errors.title} />
         </Field>
@@ -140,8 +140,8 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
         </Field>
       </section>
 
-      <section className="min-w-0 space-y-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/6">
-        <h2 className="font-display text-lg font-bold tracking-tight">Időpontok ({timeZone})</h2>
+      <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-5">
+        <h2 className="text-base font-semibold">Időpontok ({timeZone})</h2>
         <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
           <Field id="plannedStart" label="Tervezett kezdés" required error={errors.plannedStart}>
             <Input id="plannedStart" type="datetime-local" value={values.plannedStart} onChange={(event) => update("plannedStart", event.target.value)} className="h-10" />
@@ -161,8 +161,8 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
         </Field>
       </section>
 
-      <section className="min-w-0 space-y-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/6">
-        <h2 className="font-display text-lg font-bold tracking-tight">Kiemelt helyszíni tudnivalók</h2>
+      <section className="min-w-0 space-y-3 rounded-2xl border bg-card p-5">
+        <h2 className="text-base font-semibold">Kiemelt helyszíni tudnivalók</h2>
         <p className="flex items-start gap-2 rounded-xl bg-muted p-2.5 text-xs font-medium">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           Minden, ami ide kerül, a munkalap minden résztvevőjének látszik, a kapukód és a kulcs helye is.
@@ -247,7 +247,7 @@ function JobFormFields({ detail }: { detail: AdminJobDetail | null }) {
 export function NewJobPage() {
   return (
     <>
-      <h1 className="mb-5 font-display text-3xl font-extrabold tracking-tight md:text-5xl">Új munkalap</h1>
+      <h1 className="mb-5 text-2xl font-semibold tracking-tight md:text-3xl">Új munkalap</h1>
       <JobFormFields detail={null} />
     </>
   );
@@ -258,7 +258,7 @@ export function EditJobPage({ jobId }: { jobId: string }) {
 
   return (
     <>
-      <h1 className="mb-5 font-display text-3xl font-extrabold tracking-tight md:text-5xl">Munkalap szerkesztése</h1>
+      <h1 className="mb-5 text-2xl font-semibold tracking-tight md:text-3xl">Munkalap szerkesztése</h1>
       {detail.status === "loading" && <LoadingState />}
       {detail.status === "error" && <ErrorState message={errorMessage(detail.error)} />}
       {detail.status === "ready" &&

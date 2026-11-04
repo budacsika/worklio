@@ -14,7 +14,7 @@ import { CommentComposer } from "@/features/job-sheet/comment-composer";
 import { Feed } from "@/features/job-sheet/feed";
 import { InstructionComposer } from "@/features/job-sheet/instruction-composer";
 import { InstructionList } from "@/features/job-sheet/instruction-list";
-import { JobFacts, ProgressBanner, Section } from "@/features/job-sheet/job-sections";
+import { JobFacts, ProgressList, Section } from "@/features/job-sheet/job-sections";
 import { NotificationList } from "@/features/notifications/notification-list";
 import { errorMessage, runAction } from "@/features/shared/run-action";
 import { StatusBadge } from "@/features/shared/status-badge";
@@ -40,20 +40,20 @@ function StatusActions({ detail }: { detail: AdminJobDetail }) {
         <Button
           key={to}
           variant={to === "cancelled" ? "outline" : "default"}
-          className="h-11 md:h-9"
+          className="h-11 md:h-10"
           onClick={() => void runAction(() => api.changeStatus(job.id, to), "Állapot frissítve.")}
         >
           {TRANSITION_LABELS[to]}
         </Button>
       ))}
-      <Button asChild variant="outline" className="h-11 md:h-9">
+      <Button asChild variant="outline" className="h-11 md:h-10">
         <Link href={`/admin/munkak/${job.id}/szerkesztes`}>
           <Pencil aria-hidden /> Szerkesztés
         </Link>
       </Button>
       <ConfirmButton
         variant="destructive"
-        className="h-11 md:h-9"
+        className="h-11 md:h-10"
         dialogTitle="Lezárod a munkalapot?"
         description="Minden külső link azonnal megszűnik, a munkalap az archívumba kerül. Ez nem vonható vissza."
         confirmLabel="Lezárás"
@@ -66,7 +66,7 @@ function StatusActions({ detail }: { detail: AdminJobDetail }) {
       </ConfirmButton>
       <ConfirmButton
         variant="ghost"
-        className="h-11 md:h-9"
+        className="h-11 text-muted-foreground md:h-10"
         dialogTitle="Szimulálod a lejáratot?"
         description="Bemutatóhoz: a munkalap lejárati ideje mostanra áll, így a külső linkek megszűnnek."
         confirmLabel="Lejárat szimulálása"
@@ -95,16 +95,21 @@ function JobDetail({ detail }: { detail: AdminJobDetail }) {
         {detail.readOnly ? "Archívum" : "Munkalapok"}
       </Link>
 
-      <header className="mb-4 rounded-3xl bg-sidebar p-5 text-sidebar-foreground md:p-7">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl leading-[1.05] font-extrabold tracking-tight wrap-anywhere md:text-5xl">
-            {job.title}
-          </h1>
-          <StatusBadge status={job.status} />
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-2xl bg-sidebar p-5 text-sidebar-foreground md:px-6">
+        <div className="min-w-0 flex-1 basis-80 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{job.title}</h1>
+            <StatusBadge status={job.status} onDark />
+          </div>
+          <JobFacts view={detail} />
+          {job.expiresAt && !detail.readOnly && (
+            <p className="text-xs opacity-75">Automatikus lejárat: {formatDateTime(job.expiresAt, timeZone)}</p>
+          )}
         </div>
-        <JobFacts view={detail} />
-        {job.expiresAt && !detail.readOnly && (
-          <p className="mt-2 text-xs opacity-70">Automatikus lejárat: {formatDateTime(job.expiresAt, timeZone)}</p>
+        {detail.progress.some((item) => item.stage !== "idle") && (
+          <div className="w-full sm:w-72">
+            <ProgressList progress={detail.progress} timeZone={timeZone} onDark />
+          </div>
         )}
       </header>
 
@@ -124,9 +129,8 @@ function JobDetail({ detail }: { detail: AdminJobDetail }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          <ProgressBanner view={detail} />
           {allWorkersFinished(detail.progress) && (job.status === "scheduled" || job.status === "in_progress") && (
-            <p data-testid="all-finished" className="rounded-2xl bg-card p-3.5 text-sm font-medium ring-1 ring-foreground/6">
+            <p data-testid="all-finished" className="rounded-2xl border border-success bg-card p-3.5 text-sm font-medium">
               Minden szakember jelezte, hogy végzett. Ha rendben van, jelöld a munkát elvégzettnek.
             </p>
           )}

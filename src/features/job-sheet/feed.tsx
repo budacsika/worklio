@@ -33,12 +33,12 @@ export function Feed({ items, timeZone, viewer }: { items: FeedItem[]; timeZone:
             <li key={item.id} className={cn("flex", own && "justify-end")}>
               <article
                 className={cn(
-                  "max-w-[85%] rounded-2xl px-3.5 py-2.5",
-                  own ? "rounded-br-md bg-sidebar text-sidebar-foreground" : "rounded-bl-md bg-muted",
+                  "max-w-[85%] rounded-xl px-3 py-2.5",
+                  own ? "bg-sidebar text-sidebar-foreground" : "bg-muted",
                 )}
               >
                 <header className="mb-0.5 flex flex-wrap items-baseline gap-x-2 text-xs">
-                  <span className="font-bold">{item.comment.authorName}</span>
+                  <span className="font-semibold">{item.comment.authorName}</span>
                   <span className="opacity-70">{ACTOR_ROLE_LABELS[item.comment.authorRole]}</span>
                 </header>
                 <p className="text-sm wrap-anywhere whitespace-pre-wrap">{item.comment.body}</p>
@@ -57,7 +57,7 @@ export function Feed({ items, timeZone, viewer }: { items: FeedItem[]; timeZone:
             <p
               className={cn(
                 "rounded-full px-3 py-1 text-center text-xs",
-                signal ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground",
+                signal ? "bg-secondary font-semibold text-secondary-foreground" : "text-muted-foreground",
               )}
             >
               {eventText(data, actorName, timeZone)}

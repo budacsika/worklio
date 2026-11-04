@@ -50,17 +50,17 @@ function Tile({
       data-state={state}
       onClick={onClick}
       className={cn(
-        "relative flex h-22 flex-col items-start justify-between rounded-2xl p-3.5 text-left font-display text-base font-bold transition outline-none active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:active:scale-100",
-        state === "next" && "bg-primary text-primary-foreground shadow-[0_8px_24px_-8px] shadow-primary",
-        state === "done" && "bg-sidebar text-sidebar-foreground",
-        state === "idle" && "bg-muted text-foreground",
-        disabled && state === "idle" && "text-muted-foreground/70",
+        "relative flex h-20 flex-col items-start justify-between rounded-xl border p-3 text-left text-[0.95rem] font-semibold transition outline-none active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:active:scale-100",
+        state === "next" && "border-primary bg-primary text-primary-foreground",
+        state === "done" && "border-secondary bg-secondary text-secondary-foreground",
+        state === "idle" && "bg-card text-foreground",
+        disabled && state === "idle" && "bg-muted text-muted-foreground",
       )}
     >
       <Icon className="size-6" aria-hidden />
       {label}
       {state === "done" && (
-        <Check aria-hidden className="absolute top-3 right-3 size-5 text-primary" />
+        <Check aria-hidden className="absolute top-3 right-3 size-5" />
       )}
     </button>
   );
@@ -114,19 +114,19 @@ function UndoBar({
     <div
       data-testid="undo-bar"
       role="status"
-      className="relative overflow-hidden rounded-2xl bg-sidebar p-3.5 text-sidebar-foreground"
+      className="relative overflow-hidden rounded-xl bg-sidebar p-3.5 text-sidebar-foreground"
     >
-      <p className="font-display text-base font-bold">{pending.text}</p>
+      <p className="text-base font-semibold">{pending.text}</p>
       <p className="mb-3 text-xs opacity-75">
         {seconds > 0 ? `A többiek ${seconds} másodperc múlva kapják meg.` : "Rögzítés…"}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <Button className="h-11" onClick={onUndo}>
+        <Button className="h-11 bg-white text-sidebar hover:bg-white/90" onClick={onUndo}>
           <Undo2 aria-hidden /> Visszavonás
         </Button>
         <Button
           variant="ghost"
-          className="h-11 bg-sidebar-accent hover:bg-sidebar-border hover:text-sidebar-accent-foreground"
+          className="h-11 border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
           onClick={onConfirm}
         >
           <Send aria-hidden /> Küldés most
@@ -134,7 +134,7 @@ function UndoBar({
       </div>
       <span
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-1 origin-left bg-primary transition-[width] duration-200 ease-linear"
+        className="absolute bottom-0 left-0 h-1 bg-sidebar-ring transition-[width] duration-200 ease-linear"
         style={{ width: `${share}%` }}
       />
     </div>
@@ -204,7 +204,7 @@ export function QuickStatusBar({
       </div>
 
       {choosingDelay && !pending && allowed.includes("delayed") && (
-        <div className="space-y-2.5 rounded-2xl bg-muted p-3">
+        <div className="space-y-2.5 rounded-xl bg-muted p-3">
           <p className="text-sm font-semibold">Mennyit késel?</p>
           <div className="grid grid-cols-4 gap-2" role="group" aria-label="Késés mértéke">
             {DELAY_OPTIONS_MINUTES.map((minutes) => (

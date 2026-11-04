@@ -53,7 +53,7 @@ function CalendarJob({ job, timeZone, detailed }: { job: JobListItem; timeZone: 
         STATUS_STYLES[job.status],
       )}
     >
-      <span className="block font-bold">{formatTime(job.plannedStart, timeZone)}</span>
+      <span className="block font-semibold">{formatTime(job.plannedStart, timeZone)}</span>
       <span className={detailed ? "block wrap-anywhere" : "block truncate"}>{job.title}</span>
       {detailed && <span className="mt-0.5 block opacity-80">{job.address}</span>}
     </Link>
@@ -89,8 +89,8 @@ export function CalendarPage() {
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl">Naptár</h1>
-        <div className="ml-auto inline-flex rounded-xl bg-card p-1 ring-1 ring-foreground/8" role="group" aria-label="Nézet">
+        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Naptár</h1>
+        <div className="ml-auto inline-flex rounded-lg border bg-card p-1" role="group" aria-label="Nézet">
           {(["month", "week"] as const).map((option) => (
             <Button
               key={option}
@@ -115,7 +115,7 @@ export function CalendarPage() {
         <Button variant="outline" size="icon" className="size-10 md:size-8" aria-label="Következő" onClick={() => move(1)}>
           <ChevronRight aria-hidden />
         </Button>
-        <h2 className="ml-2 font-display text-xl font-bold tracking-tight" data-testid="calendar-title" aria-live="polite">
+        <h2 className="ml-2 text-lg font-semibold" data-testid="calendar-title" aria-live="polite">
           {titleFor(cursor, view)}
         </h2>
       </div>
@@ -124,10 +124,10 @@ export function CalendarPage() {
       {jobs.status === "error" && <ErrorState message={errorMessage(jobs.error)} />}
       {jobs.status === "ready" && (
         <>
-          <div className="hidden overflow-hidden rounded-3xl bg-border ring-1 ring-border md:block" data-testid="calendar-grid">
+          <div className="hidden overflow-hidden rounded-2xl border bg-border md:block" data-testid="calendar-grid">
             <div className="grid grid-cols-7 gap-px text-center text-xs font-semibold">
               {days.slice(0, 7).map((day) => (
-                <div key={day.toISOString()} className="bg-sidebar py-2.5 text-sidebar-foreground capitalize">
+                <div key={day.toISOString()} className="bg-secondary py-2.5 text-secondary-foreground capitalize">
                   {format(day, "EEEE", { locale: hu })}
                 </div>
               ))}
@@ -146,8 +146,8 @@ export function CalendarPage() {
                   >
                     <div
                       className={cn(
-                        "flex size-7 items-center justify-center rounded-full font-display text-sm font-bold",
-                        key === todayKey && "bg-primary text-primary-foreground",
+                        "flex size-6.5 items-center justify-center rounded-full text-[0.8rem] font-semibold",
+                        key === todayKey && "bg-sidebar text-sidebar-foreground",
                         outside && "text-muted-foreground",
                       )}
                     >
@@ -181,16 +181,16 @@ export function CalendarPage() {
               const dayJobs = byDay.get(key) ?? [];
               return (
                 <section key={key}>
-                  <h3 className="mb-2 font-display font-bold">{formatDate(dayJobs[0].plannedStart, timeZone)}</h3>
+                  <h3 className="mb-2 text-sm font-semibold">{formatDate(dayJobs[0].plannedStart, timeZone)}</h3>
                   <ul className="space-y-2">
                     {dayJobs.map((job) => (
                       <li key={job.id}>
-                        <Link href={`/admin/munkak/${job.id}`} className="block rounded-2xl bg-card p-3.5 ring-1 ring-foreground/6">
+                        <Link href={`/admin/munkak/${job.id}`} className="block rounded-2xl border bg-card p-3.5">
                           <span className="flex items-center justify-between gap-2">
                             <span className="text-sm font-medium">{formatTime(job.plannedStart, timeZone)}</span>
                             <StatusBadge status={job.status} />
                           </span>
-                          <span className="mt-1 block font-display text-lg font-bold">{job.title}</span>
+                          <span className="mt-1 block font-semibold">{job.title}</span>
                           <span className="block text-sm text-muted-foreground">{job.address}</span>
                         </Link>
                       </li>

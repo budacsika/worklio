@@ -59,6 +59,16 @@ describe("cégek elkülönítése", () => {
     expect(none).toEqual([]);
   });
 
+  it("a lista a szakemberek haladását is adja, de a várakozó jelzést nem", async () => {
+    const { jobId, workerToken } = await createJobWithLinks(api);
+    await api.external.sendWorkerSignal(workerToken, { signal: "on_the_way", delayMinutes: null });
+    const pending = (await api.admin.listJobs({ scope: "all" })).find((job) => job.id === jobId);
+    expect(pending?.progress[0].stage).toBe("idle");
+
+    const seeded = (await api.admin.listJobs({ scope: "all" })).find((job) => job.id === "job-a-1");
+    expect(seeded?.progress.map((item) => item.stage)).toEqual(["arrived", "on_the_way"]);
+  });
+
   it("az archívumban csak lezárt és lejárt munka van", async () => {
     const archived = await api.admin.listJobs({ scope: "archive" });
     expect(archived.map((job) => job.status).sort()).toEqual(["closed", "expired"]);
